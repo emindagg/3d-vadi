@@ -1,0 +1,18 @@
+{
+  "name": "mavi-vatan-su-yonetimi-3d-simulasyonu",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "COĞ.11.3.2 — Mavi Vatan Deniz Yetki Alanları ve Sınıraşan Sular 3B Etkileşimli Öğrenci Laboratuvarı",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5175",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4175"
+  },
+  "dependencies": {
+    "three": "^0.175.0"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}

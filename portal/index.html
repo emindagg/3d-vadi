@@ -14,6 +14,7 @@
       --border: rgba(20, 28, 36, 0.11);
       --cobalt: #1d5fa8;
       --terracotta: #c4491a;
+      --maritime: #0b6e75;
       --shadow: 0 14px 36px rgba(17, 29, 44, 0.08);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -28,7 +29,7 @@
       padding: 44px 20px 56px;
     }
     header {
-      max-width: 1080px;
+      max-width: 1180px;
       width: 100%;
       margin-bottom: 32px;
     }
@@ -57,10 +58,10 @@
       line-height: 1.55;
     }
     .grid {
-      max-width: 1080px;
+      max-width: 1180px;
       width: 100%;
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
       gap: 24px;
     }
     .card {
@@ -99,6 +100,7 @@
       padding: 4px 10px;
       border-radius: 999px;
     }
+    .badge-maritime { color: var(--maritime); background: rgba(11, 110, 117, 0.11); }
     .badge-cobalt { color: var(--cobalt); background: rgba(29, 95, 168, 0.1); }
     .badge-terra { color: var(--terracotta); background: rgba(196, 73, 26, 0.11); }
     .card h2 {
@@ -140,10 +142,11 @@
       transition: filter 0.15s ease;
     }
     .cta:hover { filter: brightness(1.08); }
+    .cta-maritime { background: var(--maritime); }
     .cta-cobalt { background: var(--cobalt); }
     .cta-terra { background: var(--terracotta); }
     footer {
-      max-width: 1080px;
+      max-width: 1180px;
       width: 100%;
       margin-top: 32px;
       font-size: 12.5px;
@@ -160,6 +163,22 @@
   </header>
 
   <main class="grid">
+    <article class="card">
+      <img class="thumb" src="./thumbs/mavi-vatan.png" alt="Mavi Vatan Deniz Yetki Alanları ve Sınıraşan Sular Laboratuvarı" />
+      <div class="body">
+        <span class="badge badge-maritime">11. Sınıf · 3. Ünite · COĞ.11.3.2</span>
+        <h2>Mavi Vatan Deniz Yetki Alanları &amp; Sınıraşan Sular</h2>
+        <p>Çift modlu 3B laboratuvarda kıta sahanlığı, 3–12 mil kara suları ve 200 mil MEB yetki katmanlarını batimetri kesitiyle inceleyin; ardından sınıraşan akarsu havzasında baraj/HES, damla sulama ve 250 m askılı KKTC deniz altı su hattıyla 4 boyutlu dengeyi kurun.</p>
+        <div class="tags">
+          <span class="tag">Mavi Vatan 3B Katmanlar</span>
+          <span class="tag">Batimetri &amp; Haklar Matrisi</span>
+          <span class="tag">KKTC Su Hattı (250 m)</span>
+          <span class="tag">4 Boyutlu Denge Deneyi</span>
+        </div>
+        <a class="cta cta-maritime" href="./mavi-vatan/">3B Laboratuvarı Başlat &rarr;</a>
+      </div>
+    </article>
+
     <article class="card">
       <img class="thumb" src="./thumbs/canak-vadi.png" alt="Çanak Vadide Sanayi Kirliliği ve Sıcaklık Terselmesi Kapanı" />
       <div class="body">
