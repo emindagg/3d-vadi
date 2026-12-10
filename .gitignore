@@ -1,0 +1,19 @@
+# Dependencies & build artifacts (rebuilt automatically in GitHub Actions)
+node_modules/
+**/node_modules/
+**/web/dist/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Blender auto-backups
+*.blend1
+*.blend2
+*.blend@
+
+# OS / Editor clutter
+.DS_Store
+Thumbs.db
+*.log

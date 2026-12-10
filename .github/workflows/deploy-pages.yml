@@ -1,0 +1,65 @@
+name: Deploy 3B Cografya Simulasyonlari to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Build Canak Vadi (COG.11.5.5) WebGL app
+        working-directory: CANAK_VADI_TERSELME_SIMULASYONU/web
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build Akarsu Vadisi WebGL app
+        working-directory: AKARSU_VADISI_SIMULASYONU/web
+        run: |
+          npm ci
+          npm run build
+
+      - name: Assemble GitHub Pages site
+        run: |
+          mkdir -p _site/thumbs _site/canak-vadi _site/akarsu-vadisi
+          cp portal/index.html _site/index.html
+          cp CANAK_VADI_TERSELME_SIMULASYONU/renders/stage_03_inversion_trap.png _site/thumbs/canak-vadi.png
+          cp AKARSU_VADISI_SIMULASYONU/renders/stage_04_floodplain.png _site/thumbs/akarsu-vadisi.png
+          cp -r CANAK_VADI_TERSELME_SIMULASYONU/web/dist/* _site/canak-vadi/
+          cp -r AKARSU_VADISI_SIMULASYONU/web/dist/* _site/akarsu-vadisi/
+          touch _site/.nojekyll
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_site"
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

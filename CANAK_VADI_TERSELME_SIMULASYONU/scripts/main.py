@@ -1,0 +1,525 @@
+"""Master orchestration, idempotent scene builder, validation, and rendering pipeline
+for the 3D Basin Valley Industrial Pollution & Thermal Inversion Trap Simulation
+(Canak Vadide Sanayi Kirliligi ve Sicaklik Terselmesi Kapani — COG.11.5.5).
+
+Compatible with Blender 5.3.1 (headless CLI and live Blender execution).
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib
+import json
+import math
+import sys
+import traceback
+from pathlib import Path
+from typing import Any
+
+import bpy
+from mathutils import Vector
+from bpy_extras.object_utils import world_to_camera_view
+
+SCRIPTS_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = SCRIPTS_DIR.parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+PROJECT_COLLECTIONS = (
+    "COL_Terrain",
+    "COL_UrbanIndustrial",
+    "COL_Atmosphere",
+    "COL_Labels",
+    "COL_Studio",
+)
+
+MODULE_DEPENDENCY_ORDER = (
+    "config",
+    "materials",
+    "terrain_basin",
+    "urban_industrial",
+    "atmosphere_plumes",
+    "camera_lighting",
+    "educational_labels",
+)
+
+CANONICAL_STAGE_RENDERS = (
+    (25, "stage_01_normal_day.png"),
+    (85, "stage_02_katabatic_cooling.png"),
+    (150, "stage_03_inversion_trap.png"),
+    (220, "stage_04_dispersion.png"),
+)
+
+
+def reload_modules(module_names: tuple[str, ...] = MODULE_DEPENDENCY_ORDER) -> dict[str, Any]:
+    """Import and explicitly reload project modules in strict dependency order."""
+    loaded: dict[str, Any] = {}
+    for name in module_names:
+        py_path = SCRIPTS_DIR / f"{name}.py"
+        if not py_path.exists():
+            continue
+        if name in sys.modules:
+            mod = importlib.reload(sys.modules[name])
+        else:
+            mod = importlib.import_module(name)
+        loaded[name] = mod
+    return loaded
+
+
+def ensure_collection(name: str, parent: bpy.types.Collection | None = None) -> bpy.types.Collection:
+    """Get or create a collection linked under the scene root (or parent)."""
+    col = bpy.data.collections.get(name)
+    if col is None:
+        col = bpy.data.collections.new(name)
+    target_parent = parent or bpy.context.scene.collection
+    if col.name not in target_parent.children:
+        target_parent.children.link(col)
+    return col
+
+
+def _remove_collection_recursive(col: bpy.types.Collection) -> None:
+    for child in list(col.children):
+        _remove_collection_recursive(child)
+    for obj in list(col.objects):
+        bpy.data.objects.remove(obj, do_unlink=True)
+    bpy.data.collections.remove(col)
+
+
+def purge_orphans() -> None:
+    """Remove orphaned datablocks safely in Blender 5.3.1."""
+    if hasattr(bpy.data, "orphans_purge"):
+        for _ in range(4):
+            removed = bpy.data.orphans_purge(
+                do_local_ids=True, do_linked_ids=True, do_recursive=True
+            )
+            if not removed:
+                break
+        return
+    for db in (
+        bpy.data.meshes,
+        bpy.data.curves,
+        bpy.data.materials,
+        bpy.data.node_groups,
+        bpy.data.actions,
+        bpy.data.cameras,
+        bpy.data.lights,
+        bpy.data.fonts,
+        bpy.data.images,
+    ):
+        for block in list(db):
+            if block.users == 0:
+                db.remove(block)
+
+
+def clean_scene(remove_default_objects: bool = True) -> None:
+    """Idempotently clean all project collections, startup defaults, and orphans."""
+    scene = bpy.context.scene
+
+    for col_name in PROJECT_COLLECTIONS:
+        col = bpy.data.collections.get(col_name)
+        if col is not None:
+            _remove_collection_recursive(col)
+
+    if remove_default_objects:
+        for obj in list(bpy.data.objects):
+            if obj.name in {"Cube", "Light", "Camera"}:
+                bpy.data.objects.remove(obj, do_unlink=True)
+        default_col = bpy.data.collections.get("Collection")
+        if default_col is not None and len(default_col.objects) == 0 and len(default_col.children) == 0:
+            try:
+                bpy.data.collections.remove(default_col)
+            except Exception:
+                pass
+
+    if scene.world is not None and scene.world.name.startswith("World_"):
+        w = scene.world
+        scene.world = None
+        if w.users == 0:
+            bpy.data.worlds.remove(w)
+
+    purge_orphans()
+
+    for col_name in PROJECT_COLLECTIONS:
+        ensure_collection(col_name)
+
+
+def _call_first(mod: Any, candidates: tuple[str, ...], *args: Any, **kwargs: Any) -> Any:
+    """Invoke the first available exported callable on a module."""
+    for fn_name in candidates:
+        fn = getattr(mod, fn_name, None)
+        if callable(fn):
+            return fn(*args, **kwargs)
+    raise AttributeError(f"Module '{mod.__name__}' exposes none of {candidates}")
+
+
+def configure_preview_studio(scene: bpy.types.Scene) -> None:
+    """Minimal fallback studio for early build checks before camera_lighting.py runs."""
+    col = ensure_collection("COL_Studio")
+    if bpy.data.objects.get("Cam_Main") is None:
+        cam_data = bpy.data.cameras.new("Cam_Main")
+        cam_data.lens = 70.0
+        cam_data.clip_start = 0.1
+        cam_data.clip_end = 200.0
+        cam_obj = bpy.data.objects.new("Cam_Main", cam_data)
+        col.objects.link(cam_obj)
+        cam_obj.location = Vector((30.0, -56.0, 38.0))
+        direction = Vector((1.6, 0.8, 1.5)) - cam_obj.location
+        cam_obj.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+        scene.camera = cam_obj
+
+    if not any(o.type == "LIGHT" for o in bpy.data.objects):
+        sun_data = bpy.data.lights.new("Sun_Preview", type="SUN")
+        sun_data.energy = 3.2
+        sun_data.angle = math.radians(3.0)
+        sun_obj = bpy.data.objects.new("Sun_Preview", sun_data)
+        col.objects.link(sun_obj)
+        sun_obj.rotation_euler = (math.radians(52.0), math.radians(15.0), math.radians(-35.0))
+
+    scene.render.engine = "BLENDER_EEVEE"
+    if hasattr(scene.eevee, "taa_render_samples"):
+        scene.eevee.taa_render_samples = 32
+    scene.render.resolution_x = 1280
+    scene.render.resolution_y = 720
+    scene.render.resolution_percentage = 100
+    if hasattr(scene.render.image_settings, "media_type"):
+        scene.render.image_settings.media_type = "IMAGE"
+    scene.render.image_settings.file_format = "PNG"
+    scene.view_settings.view_transform = "AgX"
+
+
+def validate_scene(scene: bpy.types.Scene, max_gate: int) -> dict[str, Any]:
+    """Run quantitative geometry, atmosphere, lighting, font, and frustum checks."""
+    report: dict[str, Any] = {"ok": True, "errors": [], "checks": {}}
+
+    # 1. Terrain check
+    terrain = bpy.data.objects.get("Terrain_Basin")
+    if terrain is None or terrain.type != "MESH":
+        report["ok"] = False
+        report["errors"].append("Terrain_Basin mesh missing")
+    else:
+        mesh = terrain.data
+        zs = [v.co.z for v in mesh.vertices]
+        top_nz = [p.normal.z for p in mesh.polygons if abs(p.normal.z) > 0.25 and p.center.z > -1.55]
+        downward_top = sum(1 for nz in top_nz if nz < 0.0)
+        report["checks"]["terrain"] = {
+            "verts": len(mesh.vertices),
+            "polys": len(mesh.polygons),
+            "z_bounds": [round(min(zs), 4), round(max(zs), 4)],
+            "material_slots": len(mesh.materials),
+            "downward_top_polys": downward_top,
+        }
+        if downward_top > 0:
+            report["ok"] = False
+            report["errors"].append(f"Terrain_Basin has {downward_top} inverted top normals")
+
+    # 2. Urban / Industrial check
+    if max_gate >= 3:
+        col_ui = bpy.data.collections.get("COL_UrbanIndustrial")
+        ui_objs = list(col_ui.all_objects) if col_ui else []
+        report["checks"]["urban_industrial"] = {"object_count": len(ui_objs)}
+        if len(ui_objs) == 0:
+            report["ok"] = False
+            report["errors"].append("COL_UrbanIndustrial is empty")
+
+    # 3. Atmosphere & T-Z Profile check
+    if max_gate >= 4:
+        col_at = bpy.data.collections.get("COL_Atmosphere")
+        at_objs = list(col_at.all_objects) if col_at else []
+        plumes = [o.name for o in at_objs if o.name.startswith("Plume_Stack")]
+        katabatic = [o.name for o in at_objs if o.name.startswith("Katabatic_Arrow")]
+        has_smog = bpy.data.objects.get("Basin_Smog_Layer") is not None
+        has_lid = bpy.data.objects.get("Inversion_Lid_Dome") is not None
+        has_panel = bpy.data.objects.get("ProfileTZ_Panel_Root") is not None
+        report["checks"]["atmosphere"] = {
+            "object_count": len(at_objs),
+            "plume_count": len(plumes),
+            "katabatic_arrow_count": len(katabatic),
+            "has_smog_layer": has_smog,
+            "has_inversion_lid": has_lid,
+            "has_profile_tz_panel": has_panel,
+        }
+        if not has_smog or not has_lid or not has_panel:
+            report["ok"] = False
+            report["errors"].append(
+                f"Missing core atmosphere objects (smog={has_smog}, lid={has_lid}, panel={has_panel})"
+            )
+
+    # 4. Studio, Fonts & Label Frustum check
+    if max_gate >= 5:
+        cam_main = bpy.data.objects.get("Cam_Main")
+        if cam_main is None:
+            report["ok"] = False
+            report["errors"].append("Cam_Main missing")
+        else:
+            scene.frame_set(1)
+            loc1 = cam_main.matrix_world.translation.copy()
+            scene.frame_set(240)
+            loc240 = cam_main.matrix_world.translation.copy()
+            if (loc1 - loc240).length > 1e-5:
+                report["ok"] = False
+                report["errors"].append("Cam_Main moved between Frame 1 and Frame 240")
+
+            font_objs = [o for o in bpy.data.objects if o.type == "FONT"]
+            bfont_objs = [o.name for o in font_objs if o.data.font is None or o.data.font.name == "Bfont"]
+            if bfont_objs:
+                report["ok"] = False
+                report["errors"].append(f"FONT objects using Bfont (breaks Turkish chars): {bfont_objs}")
+
+            col_labels = bpy.data.collections.get("COL_Labels")
+            label_fonts = [o for o in (col_labels.all_objects if col_labels else []) if o.type == "FONT"]
+            frame_checks: dict[str, Any] = {}
+            for f, _ in CANONICAL_STAGE_RENDERS:
+                scene.frame_set(f)
+                bpy.context.view_layer.update()
+                visible = []
+                clipped = []
+                for obj in label_fonts:
+                    if obj.hide_render or max(obj.scale) < 0.05:
+                        continue
+                    parent = obj.parent
+                    if parent and (parent.hide_render or max(parent.scale) < 0.05):
+                        continue
+                    visible.append(obj.name)
+                    corners = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+                    coords = [world_to_camera_view(scene, cam_main, p) for p in corners]
+                    min_x, max_x = min(c.x for c in coords), max(c.x for c in coords)
+                    min_y, max_y = min(c.y for c in coords), max(c.y for c in coords)
+                    if min_x < 0.01 or max_x > 0.99 or min_y < 0.01 or max_y > 0.99:
+                        clipped.append({
+                            "name": obj.name,
+                            "ndc_x": [round(min_x, 3), round(max_x, 3)],
+                            "ndc_y": [round(min_y, 3), round(max_y, 3)],
+                        })
+                frame_checks[str(f)] = {"visible_labels": visible, "clipped": clipped}
+                if clipped:
+                    report["ok"] = False
+                    report["errors"].append(f"Frame {f}: Clipped labels {clipped}")
+
+            report["checks"]["studio_labels"] = {
+                "cam_main_lens": round(cam_main.data.lens, 2),
+                "total_font_objects": len(font_objs),
+                "bfont_count": len(bfont_objs),
+                "frames": frame_checks,
+            }
+
+    return report
+
+
+def render_still_png(
+    scene: bpy.types.Scene,
+    frame: int,
+    filepath: str | Path,
+    res_x: int = 1920,
+    res_y: int = 1080,
+    camera: bpy.types.Object | None = None,
+) -> Path:
+    """Render a single frame to PNG cleanly in Blender 5.3.1."""
+    out_path = Path(filepath).resolve()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    prev_cam = scene.camera
+    if camera is not None:
+        scene.camera = camera
+    scene.render.resolution_x = res_x
+    scene.render.resolution_y = res_y
+    scene.render.resolution_percentage = 100
+    if hasattr(scene.render.image_settings, "media_type"):
+        scene.render.image_settings.media_type = "IMAGE"
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.render.filepath = str(out_path)
+    scene.frame_set(frame)
+    bpy.context.view_layer.update()
+    bpy.ops.render.render(write_still=True)
+    scene.camera = prev_cam
+    return out_path
+
+
+def configure_mp4_settings(scene: bpy.types.Scene, filepath: str | Path) -> Path:
+    """Configure Blender 5.3.1 H.264/MP4 RGB output on scene."""
+    out_path = Path(filepath).resolve()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    scene.frame_start = 1
+    scene.frame_end = 240
+    scene.render.fps = 24
+    scene.render.resolution_x = 1920
+    scene.render.resolution_y = 1080
+    scene.render.resolution_percentage = 100
+    if hasattr(scene.render.image_settings, "media_type"):
+        scene.render.image_settings.media_type = "VIDEO"
+    else:
+        scene.render.image_settings.file_format = "FFMPEG"
+    scene.render.image_settings.color_mode = "RGB"
+    scene.render.ffmpeg.format = "MPEG4"
+    scene.render.ffmpeg.codec = "H264"
+    scene.render.ffmpeg.constant_rate_factor = "HIGH"
+    scene.render.ffmpeg.ffmpeg_preset = "GOOD"
+    scene.render.ffmpeg.audio_codec = "NONE"
+    scene.render.filepath = str(out_path)
+    return out_path
+
+
+def save_packed_blend(filepath: str | Path | None = None) -> Path:
+    """Pack external resources (e.g. Turkish TTF fonts) and save the .blend file."""
+    out_path = Path(filepath) if filepath else (PROJECT_ROOT / "blender" / "canak_vadi_terselme.blend")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        bpy.ops.file.pack_all()
+    except Exception as ex:
+        print(f"[main] pack_all warning: {ex}")
+    bpy.ops.wm.save_as_mainfile(filepath=str(out_path))
+    return out_path
+
+
+def build_scene(
+    max_gate: int = 6,
+    save_blend: bool = False,
+    render_stages: bool = False,
+    render_mp4: bool = False,
+    preview_dir: str | Path | None = None,
+) -> dict[str, Any]:
+    """Execute the full idempotent build pipeline up to `max_gate`."""
+    scene = bpy.context.scene
+    clean_scene(remove_default_objects=True)
+    mods = reload_modules()
+
+    cfg = mods.get("config")
+    if cfg is None:
+        raise RuntimeError("config.py is missing — cannot run pipeline.")
+
+    scene.frame_start = getattr(cfg, "FRAME_START", 1)
+    scene.frame_end = getattr(cfg, "FRAME_END", 240)
+    scene.render.fps = getattr(cfg, "FPS", 24)
+
+    # 1. Materials first so all geometry builders bind final PBR materials directly
+    if "materials" in mods:
+        _call_first(mods["materials"], ("build_all_materials", "create_all_materials", "setup_materials"))
+
+    # 2. Basin Terrain
+    terrain_obj = None
+    if max_gate >= 2 and "terrain_basin" in mods:
+        terrain_obj = _call_first(
+            mods["terrain_basin"],
+            ("build_basin_terrain", "build_terrain_basin", "create_basin_terrain", "build_terrain"),
+        )
+
+    # 3. Urban & Industrial Complex
+    if max_gate >= 3 and "urban_industrial" in mods:
+        _call_first(
+            mods["urban_industrial"],
+            ("build_urban_industrial", "create_urban_industrial", "build_urban_and_industrial"),
+        )
+
+    # 4. Atmosphere Plumes, Smog, Inversion Cap, Katabatic Arrows & T-Z Profile Panel
+    panel_root = None
+    if max_gate >= 4 and "atmosphere_plumes" in mods:
+        at_res = _call_first(
+            mods["atmosphere_plumes"],
+            ("build_atmosphere_system", "build_atmosphere_plumes", "create_atmosphere_system"),
+        )
+        if isinstance(at_res, dict):
+            panel_root = at_res.get("panel_root")
+    if panel_root is None:
+        panel_root = bpy.data.objects.get("ProfileTZ_Panel_Root")
+    bpy.context.view_layer.update()
+
+    # 5. Studio Camera, Diurnal Lighting & Turkish Educational Labels
+    if max_gate >= 5:
+        cam_main = None
+        if "camera_lighting" in mods:
+            studio_res = _call_first(
+                mods["camera_lighting"],
+                ("build_studio", "setup_camera_and_lighting", "setup_studio"),
+                scene,
+                panel_root=panel_root,
+            )
+            if isinstance(studio_res, dict):
+                cam_main = studio_res.get("cam_main")
+        if cam_main is None:
+            cam_main = bpy.data.objects.get("Cam_Main")
+        if "educational_labels" in mods:
+            _call_first(
+                mods["educational_labels"],
+                ("build_educational_labels", "create_educational_labels", "setup_labels"),
+                scene,
+                cam_main=cam_main,
+                panel_root=panel_root,
+            )
+        if "materials" in mods:
+            if hasattr(mods["materials"], "assign_basin_materials") and terrain_obj is not None:
+                mods["materials"].assign_basin_materials(terrain_obj)
+            if hasattr(mods["materials"], "assign_scene_materials"):
+                mods["materials"].assign_scene_materials()
+    else:
+        configure_preview_studio(scene)
+
+    report = validate_scene(scene, max_gate)
+    report["max_gate"] = max_gate
+
+    if preview_dir is not None:
+        pdir = Path(preview_dir)
+        pdir.mkdir(parents=True, exist_ok=True)
+        previews = []
+        for f, fname in CANONICAL_STAGE_RENDERS:
+            out = render_still_png(scene, f, pdir / f"gate{max_gate}_{fname}", res_x=1280, res_y=720)
+            previews.append(str(out))
+        cam_tz = bpy.data.objects.get("Cam_ProfileTZ")
+        if cam_tz is not None:
+            for f in (25, 150):
+                out = render_still_png(scene, f, pdir / f"gate{max_gate}_profile_tz_F{f:03d}.png", res_x=1280, res_y=720, camera=cam_tz)
+                previews.append(str(out))
+        report["previews"] = previews
+
+    if save_blend:
+        configure_mp4_settings(scene, PROJECT_ROOT / "animation" / "canak_vadi_terselme.mp4")
+        scene.frame_set(150)
+        blend_path = save_packed_blend(PROJECT_ROOT / "blender" / "canak_vadi_terselme.blend")
+        report["blend_path"] = str(blend_path)
+
+    if render_stages:
+        renders_dir = PROJECT_ROOT / "renders"
+        stage_files = []
+        for f, fname in CANONICAL_STAGE_RENDERS:
+            out = render_still_png(scene, f, renders_dir / fname, res_x=1920, res_y=1080)
+            stage_files.append(str(out))
+        report["stage_renders"] = stage_files
+        configure_mp4_settings(scene, PROJECT_ROOT / "animation" / "canak_vadi_terselme.mp4")
+
+    if render_mp4:
+        mp4_path = configure_mp4_settings(scene, PROJECT_ROOT / "animation" / "canak_vadi_terselme.mp4")
+        bpy.ops.render.render(animation=True)
+        report["mp4_path"] = str(mp4_path)
+
+    return report
+
+
+def _parse_cli_args() -> argparse.Namespace:
+    argv = sys.argv
+    if "--" in argv:
+        argv = argv[argv.index("--") + 1 :]
+    else:
+        argv = []
+    parser = argparse.ArgumentParser(description="Canak Vadi Sicaklik Terselmesi 3D Simulation Pipeline")
+    parser.add_argument("--gate", type=int, default=6, help="Highest gate to build (2..6)")
+    parser.add_argument("--save", action="store_true", help="Save packed blender/canak_vadi_terselme.blend")
+    parser.add_argument("--render-stages", action="store_true", help="Render 4 canonical 1920x1080 PNGs")
+    parser.add_argument("--render-mp4", action="store_true", help="Render 240-frame MP4 animation")
+    parser.add_argument("--preview-dir", type=str, default=None, help="Optional directory for 720p gate previews")
+    return parser.parse_args(argv)
+
+
+if __name__ == "__main__":
+    args = _parse_cli_args()
+    try:
+        res = build_scene(
+            max_gate=args.gate,
+            save_blend=args.save,
+            render_stages=args.render_stages,
+            render_mp4=args.render_mp4,
+            preview_dir=args.preview_dir,
+        )
+        print("===CANAK_MAIN_PIPELINE_REPORT_START===")
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        print("===CANAK_MAIN_PIPELINE_REPORT_END===")
+    except Exception:
+        traceback.print_exc()
+        sys.exit(1)

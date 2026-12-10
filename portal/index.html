@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3B Coğrafya Simülasyon Laboratuvarı</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231D5FA8'/%3E%3Cpath d='M5 23 L12 11 L18 18 L22 13 L27 23 Z' fill='%23ffffff' opacity='.92'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #eef2f6;
+      --surface: #ffffff;
+      --ink: #141c24;
+      --muted: #516070;
+      --border: rgba(20, 28, 36, 0.11);
+      --cobalt: #1d5fa8;
+      --terracotta: #c4491a;
+      --shadow: 0 14px 36px rgba(17, 29, 44, 0.08);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 20% 0%, #f8fafc 0%, var(--bg) 65%);
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 44px 20px 56px;
+    }
+    header {
+      max-width: 1080px;
+      width: 100%;
+      margin-bottom: 32px;
+    }
+    .kicker {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--cobalt);
+      background: rgba(29, 95, 168, 0.1);
+      padding: 5px 11px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    h1 {
+      font-size: clamp(26px, 3.2vw, 38px);
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+    }
+    header p {
+      color: var(--muted);
+      font-size: 15px;
+      max-width: 720px;
+      line-height: 1.55;
+    }
+    .grid {
+      max-width: 1080px;
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 24px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 20px 44px rgba(17, 29, 44, 0.12);
+    }
+    .thumb {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      background: #cfd8e3;
+      display: block;
+    }
+    .body {
+      padding: 22px 24px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+    }
+    .badge {
+      align-self: flex-start;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .badge-cobalt { color: var(--cobalt); background: rgba(29, 95, 168, 0.1); }
+    .badge-terra { color: var(--terracotta); background: rgba(196, 73, 26, 0.11); }
+    .card h2 {
+      font-size: 20px;
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+    }
+    .card p {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.55;
+      flex: 1;
+    }
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tag {
+      font-size: 12px;
+      color: var(--ink);
+      background: #f2f5f8;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 8px;
+    }
+    .cta {
+      margin-top: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 14px;
+      color: #ffffff;
+      padding: 12px 18px;
+      border-radius: 12px;
+      transition: filter 0.15s ease;
+    }
+    .cta:hover { filter: brightness(1.08); }
+    .cta-cobalt { background: var(--cobalt); }
+    .cta-terra { background: var(--terracotta); }
+    footer {
+      max-width: 1080px;
+      width: 100%;
+      margin-top: 32px;
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="kicker">Etkileşimli 3B WebGL Laboratuvarı</span>
+    <h1>Coğrafya ve Jeomorfoloji 3B Simülasyonları</h1>
+    <p>Tarayıcıda kurulumsuz çalışan, gerçek zamanlı 3B arazi ve atmosfer fiziği, canlı kesit/sondaj grafikleri ve adım adım öğrenci görevleri içeren etkileşimli öğretim modelleri.</p>
+  </header>
+
+  <main class="grid">
+    <article class="card">
+      <img class="thumb" src="./thumbs/canak-vadi.png" alt="Çanak Vadide Sanayi Kirliliği ve Sıcaklık Terselmesi Kapanı" />
+      <div class="body">
+        <span class="badge badge-cobalt">11. Sınıf · 5. Ünite · COĞ.11.5.5</span>
+        <h2>Çanak Vadide Sanayi Kirliliği &amp; Sıcaklık Terselmesi Kapanı</h2>
+        <p>Kapalı bir çanak havzada gündüz dikey karışımından gece katabatik soğumaya ve 580 m sıcaklık terselmesi kapanına uzanan süreci; canlı T–Z sondaj eğrisi, HKİ/PM2.5 göstergesi, rüzgâr hızı ve baca filtresi deneyleriyle inceleyin.</p>
+        <div class="tags">
+          <span class="tag">Canlı 3B Duman Fiziği</span>
+          <span class="tag">T–Z Sondaj Eğrisi</span>
+          <span class="tag">Rüzgâr &amp; Filtre Deneyi</span>
+          <span class="tag">4 Aşamalı Görev Modu</span>
+        </div>
+        <a class="cta cta-cobalt" href="./canak-vadi/">3B Laboratuvarı Başlat &rarr;</a>
+      </div>
+    </article>
+
+    <article class="card">
+      <img class="thumb" src="./thumbs/akarsu-vadisi.png" alt="Akarsu Vadisinin Gelişimi ve Menderes Oluşumu" />
+      <div class="body">
+        <span class="badge badge-terra">Flüvyal Jeomorfoloji · 4 Gelişim Aşaması</span>
+        <h2>Akarsu Vadisinin Gelişimi &amp; Menderes Oluşumu</h2>
+        <p>Genç V-profilli çentik vadiden yana aşındırmaya, asimetrik çarpak/yığınak mendereslerine ve taşkın ovası ile kopuk menderes gölüne uzanan yer şekli dönüşümünü canlı A–A' enine kesiti ve 3B tıklama görevleriyle keşfedin.</p>
+        <div class="tags">
+          <span class="tag">33 Adımlı 3B Arazi</span>
+          <span class="tag">Canlı A–A' Kesit</span>
+          <span class="tag">Doğal / Vurgulu Mod</span>
+          <span class="tag">Menderes Gölü</span>
+        </div>
+        <a class="cta cta-terra" href="./akarsu-vadisi/">3B Laboratuvarı Başlat &rarr;</a>
+      </div>
+    </article>
+  </main>
+
+  <footer>
+    <strong>Bilimsel Model Notu:</strong> Bu simülasyonlar, temel coğrafi ve atmosferik süreçleri görselleştirmek amacıyla kurgulanmış idealize eğitim modelleridir.
+  </footer>
+</body>
+</html>
