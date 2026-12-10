@@ -1,10 +1,10 @@
 /**
  * app.js — COĞ.11.5.5 Çanak Vadide Sanayi Kirliliği & Sıcaklık Terselmesi Kapanı
- * Main Interactive 3B WebGL Student Lab Controller.
+ * Main Interactive 3B WebGL Student Lab Controller (Minimalist Museum-Instrument HUD).
  */
 
 import { createBasinScene } from './scene3d.js';
-import { createProfileTZ2D, normalizeAtmosphere } from './profile_tz_2d.js';
+import { createProfileTZ2D } from './profile_tz_2d.js';
 import { createProgressionController, resolveHotspotInfo } from './progression.js';
 
 const DEFAULT_STAGE_U = {
@@ -15,10 +15,26 @@ const DEFAULT_STAGE_U = {
 };
 
 const STAGE_LABELS = {
-  1: { short: '1. Normal Gündüz', clock: '13:00' },
-  2: { short: '2. Katabatik Soğuma', clock: '20:30' },
-  3: { short: '3. Terselme Kapanı', clock: '06:30' },
-  4: { short: '4. Rüzgârla Dağılma', clock: '11:30' },
+  1: {
+    short: '1. Normal Gündüz',
+    clock: '13:00',
+    context: '13:00 — Yükseklikle normal soğuma (-6,5°C/km) baca gazlarını serbestçe dağıtır.',
+  },
+  2: {
+    short: '2. Katabatik Soğuma',
+    clock: '20:30',
+    context: '20:30 — Yamaçlarda soğuyan yoğun hava tabana süzülerek soğuk havuzu oluşturur.',
+  },
+  3: {
+    short: '3. Terselme Kapanı',
+    clock: '06:30',
+    context: '06:30 — 580 m sıcak tavan dumanları bastırır; kentsel smog ve HKİ hızla tırmanır.',
+  },
+  4: {
+    short: '4. Rüzgârla Dağılma',
+    clock: '11:30',
+    context: '11:30 — Güneşle ısınma ve vadi rüzgârı terselme kapağını parçalayarak havayı temizler.',
+  },
 };
 
 const PLAY_CYCLE_SECONDS_1X = 16.0;
@@ -37,8 +53,7 @@ function formatWind(kmh) {
 }
 
 /**
- * Sync CSS custom properties on `<input type="range">` for WebKit fill track & fallback
- * (per modern-web-guidance `slider`).
+ * Sync CSS custom properties on `<input type="range">` for WebKit fill track & fallback.
  */
 function syncRangeVisual(inputEl, valueStr, ariaText) {
   if (!inputEl) return;
@@ -50,17 +65,25 @@ function syncRangeVisual(inputEl, valueStr, ariaText) {
 }
 
 /**
- * Roving-tabindex fallback for role="toolbar" ONLY when native HTML `focusgroup`
- * is unsupported (per modern-web-guidance `toolbar`).
+ * Roving-tabindex fallback for role="toolbar" and role="tablist" ONLY when native
+ * HTML `focusgroup` is unsupported.
  */
-function installToolbarRovingFallback() {
+function installFocusgroupFallback() {
   if ('focusGroup' in HTMLElement.prototype) return;
 
-  document.querySelectorAll('[role="toolbar"]').forEach((bar) => {
-    const items = Array.from(bar.querySelectorAll('button:not([hidden])'));
+  document.querySelectorAll('[role="toolbar"], [role="tablist"]').forEach((bar) => {
+    const isTablist = bar.getAttribute('role') === 'tablist';
+    const selector = isTablist ? '[role="tab"]' : 'button:not([hidden])';
+    const items = Array.from(bar.querySelectorAll(selector));
     if (!items.length) return;
+
+    const initActive = isTablist
+      ? items.findIndex((el) => el.getAttribute('aria-selected') === 'true')
+      : 0;
+    const startIdx = initActive >= 0 ? initActive : 0;
+
     items.forEach((btn, idx) => {
-      btn.tabIndex = idx === 0 ? 0 : -1;
+      btn.tabIndex = idx === startIdx ? 0 : -1;
     });
 
     bar.addEventListener('focusin', (e) => {
@@ -92,9 +115,100 @@ function installToolbarRovingFallback() {
       if (nextIdx !== null) {
         e.preventDefault();
         items[nextIdx].focus();
+        if (isTablist) items[nextIdx].click();
       }
     });
   });
+}
+
+/**
+ * Sync native `[popover="auto"]` open/close state with trigger `aria-expanded`
+ * and provide lightweight fallback when native Popover API is unavailable.
+ */
+function wireNativePopovers() {
+  const nativeSupported = Object.hasOwn(HTMLElement.prototype, 'popover');
+  const popovers = Array.from(document.querySelectorAll('[popover]'));
+
+  const syncTrigger = (popEl, isOpen) => {
+    if (!popEl?.id) return;
+    document
+      .querySelectorAll(`[popovertarget="${CSS.escape(popEl.id)}"]:not([popovertargetaction="hide"])`)
+      .forEach((btn) => btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false'));
+  };
+
+  if (nativeSupported) {
+    popovers.forEach((pop) => {
+      pop.addEventListener('toggle', (e) => {
+        syncTrigger(pop, e.newState === 'open');
+      });
+    });
+    return {
+      closeAll: () => {
+        popovers.forEach((pop) => {
+          if (pop.matches(':popover-open')) {
+            try {
+              pop.hidePopover();
+            } catch {
+              // Ignore if already hidden
+            }
+          }
+        });
+      },
+      toggleById: (id) => {
+        const pop = document.getElementById(id);
+        if (!pop) return;
+        try {
+          pop.togglePopover();
+        } catch {
+          // Ignore
+        }
+      },
+    };
+  }
+
+  // Fallback for browsers without native Popover API
+  const closeAll = () => {
+    popovers.forEach((pop) => {
+      pop.classList.remove(':popover-open');
+      syncTrigger(pop, false);
+    });
+  };
+
+  document.querySelectorAll('[popovertarget]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const targetId = btn.getAttribute('popovertarget');
+      const action = btn.getAttribute('popovertargetaction') || 'toggle';
+      const pop = targetId ? document.getElementById(targetId) : null;
+      if (!pop) return;
+      const wasOpen = pop.classList.contains(':popover-open');
+      closeAll();
+      if (action === 'show' || (action === 'toggle' && !wasOpen)) {
+        pop.classList.add(':popover-open');
+        syncTrigger(pop, true);
+      }
+    });
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('[popover]') && !e.target.closest('[popovertarget]')) {
+      closeAll();
+    }
+  });
+
+  return {
+    closeAll,
+    toggleById: (id) => {
+      const pop = document.getElementById(id);
+      if (!pop) return;
+      const wasOpen = pop.classList.contains(':popover-open');
+      closeAll();
+      if (!wasOpen) {
+        pop.classList.add(':popover-open');
+        syncTrigger(pop, true);
+      }
+    },
+  };
 }
 
 function resolveStageU(meta) {
@@ -145,7 +259,8 @@ async function fetchSimulationAssets(onProgress) {
 }
 
 async function bootstrap() {
-  installToolbarRovingFallback();
+  installFocusgroupFallback();
+  const popoverMgr = wireNativePopovers();
 
   // DOM References
   const appShell = document.getElementById('app-shell');
@@ -159,20 +274,25 @@ async function bootstrap() {
 
   const activeStageSubtitle = document.getElementById('active-stage-subtitle');
   const readoutClock = document.getElementById('readout-clock');
+  const stageContextNote = document.getElementById('stage-context-note');
+
   const btnModeExplore = document.getElementById('btn-mode-explore');
   const btnModeTask = document.getElementById('btn-mode-task');
   const modeProgressBadge = document.getElementById('mode-progress-badge');
+  const collapsedProgressBadge = document.getElementById('collapsed-progress-badge');
+  const panelData = document.getElementById('panel-data');
+  const panelTasks = document.getElementById('panel-tasks');
 
-  const btnShortcuts = document.getElementById('btn-shortcuts');
-  const shortcutsPopover = document.getElementById('shortcuts-popover');
-  const btnCloseShortcuts = document.getElementById('btn-close-shortcuts');
-
-  const leftRail = document.getElementById('left-rail');
-  const btnToggleLeftRail = document.getElementById('btn-toggle-left-rail');
   const btnResetCamera = document.getElementById('btn-reset-camera');
+  const btnQuickResetCamera = document.getElementById('btn-quick-reset-camera');
+  const btnTogglePinLabels = document.getElementById('btn-toggle-pin-labels');
   const cameraButtons = Array.from(document.querySelectorAll('[data-camera]'));
   const layerButtons = Array.from(document.querySelectorAll('[data-layer]'));
 
+  const btnToggleLab = document.getElementById('btn-toggle-lab');
+  const labActiveDot = document.getElementById('lab-active-dot');
+  const labPopover = document.getElementById('lab-popover');
+  const btnCloseLab = document.getElementById('btn-close-lab');
   const sliderWind = document.getElementById('slider-wind');
   const valWind = document.getElementById('val-wind');
   const sliderFilter = document.getElementById('slider-filter');
@@ -181,6 +301,7 @@ async function bootstrap() {
 
   const rightPanel = document.getElementById('right-panel');
   const btnToggleRightPanel = document.getElementById('btn-toggle-right-panel');
+  const btnCollapseInspector = document.getElementById('btn-collapse-inspector');
   const profileTzMount = document.getElementById('profile-tz-mount');
   const telemetryEls = {
     aqiPill: document.getElementById('tel-aqi-pill'),
@@ -263,6 +384,9 @@ async function bootstrap() {
     playing: false,
     speed: 1,
     cameraPreset: 'isometric',
+    showLabelText: false, // Default OFF: jewel dots only, hover shows label
+    inspectorOpen: true,
+    labPopoverOpen: false,
     layers: {
       inversionLid: true,
       katabaticArrows: true,
@@ -278,6 +402,17 @@ async function bootstrap() {
   let lastTickMs = performance.now();
   let sceneApi = null;
 
+  // Sync collapsed badge mirror whenever progression updates modeProgressBadge
+  const badgeProxyEl = {
+    set textContent(val) {
+      if (modeProgressBadge) modeProgressBadge.textContent = val;
+      if (collapsedProgressBadge) collapsedProgressBadge.textContent = val;
+    },
+    get textContent() {
+      return modeProgressBadge?.textContent || '0/4';
+    },
+  };
+
   // 1. Live Dual Basin + T–Z Sounding SVG & Telemetry Controller
   const profileTZ = createProfileTZ2D({
     mountEl: profileTzMount,
@@ -285,7 +420,30 @@ async function bootstrap() {
     meta,
   });
 
-  // 2. Projected 3D Hotspot Pin Pool & Info Popover
+  // 2. Collapsible Single Inspector + Lab Popover Controls
+  function setInspectorOpen(open) {
+    state.inspectorOpen = Boolean(open);
+    rightPanel?.classList.toggle('is-collapsed', !state.inspectorOpen);
+    btnToggleRightPanel?.setAttribute('aria-expanded', state.inspectorOpen ? 'true' : 'false');
+  }
+
+  function setLabPopoverOpen(open) {
+    state.labPopoverOpen = Boolean(open);
+    if (labPopover) labPopover.hidden = !state.labPopoverOpen;
+    btnToggleLab?.setAttribute('aria-expanded', state.labPopoverOpen ? 'true' : 'false');
+  }
+
+  function setShowLabelText(show) {
+    state.showLabelText = Boolean(show);
+    hotspotLayer?.classList.toggle('show-pin-labels', state.showLabelText);
+    btnTogglePinLabels?.setAttribute('aria-pressed', state.showLabelText ? 'true' : 'false');
+    if (sceneApi?.getProjectedHotspots) {
+      renderProjectedHotspots(sceneApi.getProjectedHotspots());
+    }
+    announce(state.showLabelText ? '3B etiket isimleri gösteriliyor.' : '3B noktalar sadeleştirildi.');
+  }
+
+  // 3. Projected 3D Jewel-Dot Hotspot Pool & Info Popover
   const pinElements = new Map();
 
   function closeHotspotPopover() {
@@ -326,12 +484,26 @@ async function bootstrap() {
     let btn = pinElements.get(item.id);
     if (!btn) {
       const info = resolveHotspotInfo(item.id);
+      const labelText = info?.label || item.label || item.id;
       btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'hotspot-pin is-hidden';
       btn.dataset.hotspotId = item.id;
       btn.setAttribute('aria-expanded', 'false');
-      btn.textContent = info?.label || item.label || item.id;
+      btn.setAttribute('aria-label', labelText);
+
+      const jewel = document.createElement('span');
+      jewel.className = 'pin-jewel';
+      jewel.setAttribute('aria-hidden', 'true');
+      const core = document.createElement('span');
+      core.className = 'pin-core';
+      jewel.append(core);
+
+      const labelSpan = document.createElement('span');
+      labelSpan.className = 'pin-label';
+      labelSpan.textContent = labelText;
+
+      btn.append(jewel, labelSpan);
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         if (state.openHotspotId === item.id) {
@@ -349,8 +521,8 @@ async function bootstrap() {
   function renderProjectedHotspots(list) {
     if (!Array.isArray(list) || !hotspotLayer) return;
     const rect = webglContainer.getBoundingClientRect();
-    const padX = 30;
-    const padY = 28;
+    const padX = 28;
+    const padY = 26;
     const visibleItems = [];
 
     for (const item of list) {
@@ -371,29 +543,29 @@ async function bootstrap() {
         sy <= rect.height - padY;
 
       if (onScreen) {
-        const labelLen = (btn.textContent || '').length;
+        const labelLen = (btn.getAttribute('aria-label') || '').length;
         visibleItems.push({
           btn,
           x: sx,
           y: sy,
-          w: Math.max(96, labelLen * 6.7 + 34),
-          h: 28,
+          w: state.showLabelText ? Math.max(88, labelLen * 6.4 + 22) : 24,
+          h: state.showLabelText ? 34 : 24,
         });
       } else {
         btn.classList.add('is-hidden');
       }
     }
 
-    // 2D overlap repulsion so neighboring pins never collide
+    // 2D overlap repulsion (tight in jewel-dot mode, full width when labels expanded)
     for (let iter = 0; iter < 4; iter++) {
       for (let i = 0; i < visibleItems.length; i++) {
         for (let j = i + 1; j < visibleItems.length; j++) {
           const a = visibleItems[i];
           const b = visibleItems[j];
-          const overlapX = 0.5 * (a.w + b.w) + 8 - Math.abs(a.x - b.x);
+          const overlapX = 0.5 * (a.w + b.w) + 6 - Math.abs(a.x - b.x);
           const overlapY = 0.5 * (a.h + b.h) + 6 - Math.abs(a.y - b.y);
           if (overlapX > 0 && overlapY > 0) {
-            const push = overlapY * 0.55;
+            const push = overlapY * 0.52;
             if (a.y <= b.y) {
               a.y -= push;
               b.y += push;
@@ -407,26 +579,62 @@ async function bootstrap() {
     }
 
     for (const v of visibleItems) {
-      const cx = clamp(v.x, padX + v.w * 0.5, rect.width - padX - v.w * 0.5);
-      const cy = clamp(v.y, padY + 34, rect.height - 96);
-      v.btn.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0) translate(-50%, -115%)`;
+      const halfW = state.showLabelText ? v.w * 0.5 : 16;
+      const cx = clamp(v.x, padX + halfW, rect.width - padX - halfW);
+      const cy = clamp(v.y, padY + 34, rect.height - 92);
+      v.btn.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0) translate(-50%, -50%)`;
       v.btn.classList.remove('is-hidden');
     }
   }
 
-  // 3. COĞ.11.5.5 Guided Student Progression Controller
-  function setModeUI(nextMode) {
-    btnModeExplore?.setAttribute('aria-pressed', nextMode === 'explore' ? 'true' : 'false');
-    btnModeTask?.setAttribute('aria-pressed', nextMode === 'task' ? 'true' : 'false');
-    progression.setMode(nextMode);
-    if (nextMode === 'task') {
-      closeHotspotPopover();
+  // 4. Unified 2-Tab Mode Switching (Sondaj <-> Görevler 0/4)
+  function syncTabVisuals(activeMode) {
+    const isTask = activeMode === 'task';
+    const tabs = [btnModeExplore, btnModeTask].filter(Boolean);
+    tabs.forEach((tab) => {
+      const selected = (tab === btnModeTask) === isTask;
+      tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+      tab.toggleAttribute('focusgroupstart', selected);
+      if (!('focusGroup' in HTMLElement.prototype)) {
+        tab.tabIndex = selected ? 0 : -1;
+      }
+    });
+
+    if (panelData) {
+      if (isTask) {
+        panelData.hidden = 'until-found';
+      } else {
+        panelData.hidden = false;
+      }
+    }
+    if (panelTasks) {
+      if (isTask) {
+        panelTasks.hidden = false;
+      } else {
+        panelTasks.hidden = 'until-found';
+      }
     }
   }
 
+  function setModeUI(nextMode) {
+    const targetMode = nextMode === 'task' ? 'task' : 'explore';
+    if (targetMode === 'task') {
+      setInspectorOpen(true);
+      closeHotspotPopover();
+    } else {
+      setLabPopoverOpen(false);
+    }
+    syncTabVisuals(targetMode);
+    progression.setMode(targetMode);
+  }
+
+  // Sync tabs if browser Find-in-Page matches hidden="until-found" panel content
+  panelData?.addEventListener('beforematch', () => setModeUI('explore'));
+  panelTasks?.addEventListener('beforematch', () => setModeUI('task'));
+
   const progression = createProgressionController({
     mountEl: progressionMount,
-    modeBadgeEl: modeProgressBadge,
+    modeBadgeEl: badgeProxyEl,
     bannerEl: taskBanner,
     bannerTextEl: taskBannerText,
     onSelectStage: (stageNum) => animateToStage(stageNum),
@@ -435,19 +643,22 @@ async function bootstrap() {
     onTargetModeChange: (isTargeting) => {
       appShell?.classList.toggle('target-mode', Boolean(isTargeting));
       sceneApi?.setTargetCursorMode?.(Boolean(isTargeting));
+      if (isTargeting) {
+        setLabPopoverOpen(false);
+      }
     },
     onSetupMitigationLab: () => {
-      // Place student inside Stage 3 severe inversion trap with 0% filter & default calm wind (~1.5 km/sa)
+      // Place student inside Stage 3 severe inversion trap & reveal bottom Deney sliders immediately
       stageAnim = null;
       setPlaying(false);
       state.windOverrideKmh = null;
       state.filterPct = 0;
       applySimulationState({ u: stageU[3], windKmh: null, filterPct: 0 });
       applyCameraPreset('isometric');
-      announce('4. Görev deneyi hazır: Terselme kapanı altında HKİ 80 altına düşürülmeyi bekliyor.');
+      setLabPopoverOpen(true);
+      announce('4. Görev deneyi hazır: Aşağıdaki Rüzgâr ve Baca Filtresi kaydırıcılarıyla HKİ 80 altına indirin.');
     },
     onApplySampleMitigation: () => {
-      // Apply clean textbook intervention: 75% smokestack filtration + 18 km/sa valley wind
       state.filterPct = 75;
       state.windOverrideKmh = 18;
       applySimulationState({ u: state.u, windKmh: 18, filterPct: 75 });
@@ -457,7 +668,7 @@ async function bootstrap() {
     onSwitchMode: (targetMode) => setModeUI(targetMode),
   });
 
-  // 4. Unified Simulation Sync (u + windKmh + filterPct -> 3D + T–Z SVG + HKİ + Progression)
+  // 5. Unified Simulation Sync (u + windKmh + filterPct -> 3D + T–Z SVG + HKİ + Progression)
   function syncAllSliders(atm) {
     const sliderVal = Math.round(state.u * 1000);
     const pct = Math.round(state.u * 100);
@@ -473,6 +684,9 @@ async function bootstrap() {
     const filterText = `%${Math.round(state.filterPct)}`;
     syncRangeVisual(sliderFilter, Math.round(state.filterPct), `${filterText} baca filtreleme`);
     if (valFilter) valFilter.textContent = filterText;
+
+    const labModified = state.windOverrideKmh !== null || state.filterPct > 0;
+    if (labActiveDot) labActiveDot.hidden = !labModified;
   }
 
   function applySimulationState({ u = state.u, windKmh = state.windOverrideKmh, filterPct = state.filterPct } = {}) {
@@ -521,6 +735,9 @@ async function bootstrap() {
     if (readoutClock) {
       readoutClock.textContent = atm.timeLabel;
     }
+    if (stageContextNote) {
+      stageContextNote.textContent = lbl.context;
+    }
 
     progression.setTimelineStage(state.stage);
     progression.updateAtmosphere(atm);
@@ -547,7 +764,6 @@ async function bootstrap() {
     const s = clamp(Math.round(stageNum), 1, 4);
     const targetU = stageU[s];
     setPlaying(false);
-    // Reset manual wind override when stepping to a canonical meteorological stage
     state.windOverrideKmh = null;
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -574,6 +790,15 @@ async function bootstrap() {
     sceneApi?.setCameraPreset?.(presetId, opts);
   }
 
+  function resetCameraView() {
+    state.cameraPreset = 'isometric';
+    cameraButtons.forEach((btn) => {
+      btn.setAttribute('aria-pressed', btn.dataset.camera === 'isometric' ? 'true' : 'false');
+    });
+    sceneApi?.resetCamera?.();
+    announce('Kamera 3/4 varsayılan açıya sıfırlandı.');
+  }
+
   function applyLayerState(partial) {
     Object.assign(state.layers, partial);
     sceneApi?.setLayerVisibility?.({ ...state.layers });
@@ -593,7 +818,7 @@ async function bootstrap() {
     }
   }
 
-  // 5. Initialize Three.js WebGL Basin Scene (#68/#70 contract)
+  // 6. Initialize Three.js WebGL Basin Scene
   try {
     sceneApi = createBasinScene(webglContainer, {
       meta,
@@ -635,6 +860,7 @@ async function bootstrap() {
   }
 
   // Initial synchronized frame
+  syncTabVisuals('explore');
   applyLayerState(state.layers);
   applySimulationState({ u: 0.0, windKmh: null, filterPct: 0 });
   if (sceneApi?.getProjectedHotspots) {
@@ -651,45 +877,21 @@ async function bootstrap() {
   btnModeExplore?.addEventListener('click', () => setModeUI('explore'));
   btnModeTask?.addEventListener('click', () => setModeUI('task'));
 
-  const setShortcutsOpen = (open) => {
-    if (!shortcutsPopover || !btnShortcuts) return;
-    shortcutsPopover.hidden = !open;
-    btnShortcuts.setAttribute('aria-expanded', open ? 'true' : 'false');
-  };
-  btnShortcuts?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    setShortcutsOpen(shortcutsPopover.hidden);
-  });
-  btnCloseShortcuts?.addEventListener('click', () => setShortcutsOpen(false));
-  document.addEventListener('click', (e) => {
-    if (!shortcutsPopover?.hidden && !shortcutsPopover.contains(e.target) && !btnShortcuts?.contains(e.target)) {
-      setShortcutsOpen(false);
-    }
-  });
+  btnToggleRightPanel?.addEventListener('click', () => setInspectorOpen(true));
+  btnCollapseInspector?.addEventListener('click', () => setInspectorOpen(false));
 
-  btnToggleLeftRail?.addEventListener('click', () => {
-    const collapsed = leftRail.classList.toggle('is-collapsed');
-    btnToggleLeftRail.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-  });
-
-  btnToggleRightPanel?.addEventListener('click', () => {
-    const collapsed = rightPanel.classList.toggle('is-collapsed');
-    btnToggleRightPanel.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-  });
+  btnTogglePinLabels?.addEventListener('click', () => setShowLabelText(!state.showLabelText));
+  btnQuickResetCamera?.addEventListener('click', resetCameraView);
+  btnResetCamera?.addEventListener('click', resetCameraView);
 
   cameraButtons.forEach((btn) => {
     btn.addEventListener('click', () => applyCameraPreset(btn.dataset.camera));
   });
-  btnResetCamera?.addEventListener('click', () => {
-    state.cameraPreset = 'isometric';
-    cameraButtons.forEach((btn) => {
-      btn.setAttribute('aria-pressed', btn.dataset.camera === 'isometric' ? 'true' : 'false');
-    });
-    sceneApi?.resetCamera?.();
-    announce('Kamera 3/4 varsayılan açıya sıfırlandı.');
-  });
 
-  // Live Lab Variable Sliders (Wind Speed & Smokestack Filter)
+  // Expandable Deney (Wind & Filter) Bar
+  btnToggleLab?.addEventListener('click', () => setLabPopoverOpen(!state.labPopoverOpen));
+  btnCloseLab?.addEventListener('click', () => setLabPopoverOpen(false));
+
   sliderWind?.addEventListener('input', () => {
     const w = Number(sliderWind.value);
     applySimulationState({ windKmh: w });
@@ -824,7 +1026,8 @@ async function bootstrap() {
 
     if (e.key === 'Escape') {
       closeHotspotPopover();
-      setShortcutsOpen(false);
+      setLabPopoverOpen(false);
+      popoverMgr.closeAll();
       return;
     }
 
@@ -838,8 +1041,8 @@ async function bootstrap() {
     }
 
     if (!inRange && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
-      const inToolbar = Boolean(document.activeElement?.closest('[role="toolbar"]'));
-      if (inToolbar) return;
+      const inNavGroup = Boolean(document.activeElement?.closest('[role="toolbar"], [role="tablist"]'));
+      if (inNavGroup) return;
       e.preventDefault();
       stageAnim = null;
       setPlaying(false);
@@ -856,17 +1059,19 @@ async function bootstrap() {
 
     if (e.key === 'r' || e.key === 'R') {
       e.preventDefault();
-      state.cameraPreset = 'isometric';
-      cameraButtons.forEach((btn) => {
-        btn.setAttribute('aria-pressed', btn.dataset.camera === 'isometric' ? 'true' : 'false');
-      });
-      sceneApi?.resetCamera?.();
+      resetCameraView();
+      return;
+    }
+
+    if (e.key === 'l' || e.key === 'L') {
+      e.preventDefault();
+      setShowLabelText(!state.showLabelText);
       return;
     }
 
     if (e.key === '?') {
       e.preventDefault();
-      setShortcutsOpen(shortcutsPopover.hidden);
+      popoverMgr.toggleById('shortcuts-popover');
     }
   });
 
@@ -880,6 +1085,9 @@ async function bootstrap() {
       playing: state.playing,
       speed: state.speed,
       cameraPreset: state.cameraPreset,
+      showLabelText: state.showLabelText,
+      inspectorOpen: state.inspectorOpen,
+      labPopoverOpen: state.labPopoverOpen,
       layers: { ...state.layers },
       mode: progression.getMode(),
       completion: progression.getCompletion(),
@@ -897,6 +1105,9 @@ async function bootstrap() {
         filterPct: filterPct === undefined ? state.filterPct : filterPct,
       });
     },
+    setShowLabelText,
+    setInspectorOpen,
+    setLabPopoverOpen,
     goToStage: (s) => animateToStage(s),
     setCameraPreset: (id, opts) => applyCameraPreset(id, opts),
     setLayerVisibility: (partial) => applyLayerState(partial),

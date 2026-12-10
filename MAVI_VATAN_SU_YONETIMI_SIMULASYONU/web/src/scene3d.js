@@ -616,9 +616,29 @@ export function createDualWaterScene(containerEl, optionsOrMeta, maybeBuffer, ma
   applyLayers(layerVis);
 
   // ---------------------------------------------------------------------------
-  // 2E. Smooth Cubic Camera Preset & Target Transitions (10 Presets)
+  // 2E. Smooth Cubic Camera Preset & Target Transitions (10 Heroic Minimal-HUD Presets)
   // ---------------------------------------------------------------------------
   let camAnim = null;
+
+  // Tuned for the minimalist wide-open HUD (40px left icon-rail, compact 292px top-right card,
+  // slim centered bottom control capsule) so the 3D diorama sits heroically framed at 1280x720 & 1440x900
+  // with all 4 block corners clearly inside the viewport and dead-horizontal top-down charts.
+  const HERO_CAMERA_PRESETS = {
+    mavi_vatan: {
+      isometric: { position: [15.0, -25.0, 16.8], target: [1.5, 0.3, -0.75], fov: 35 },
+      shelf_cutaway: { position: [4.2, -19.0, 4.3], target: [2.4, -1.2, -0.85], fov: 35 },
+      territorial_top: { position: [1.3, -0.9, 25.4], target: [1.3, -0.2, 0.0], fov: 36 },
+      drilling_vessel: { position: [5.4, -6.2, 3.6], target: [0.65, 0.25, -0.1], fov: 33 },
+      island_corridor: { position: [2.2, -9.2, 7.6], target: [-3.2, 1.4, 0.05], fov: 35 },
+    },
+    sinirasan: {
+      isometric: { position: [15.2, -25.2, 17.2], target: [1.3, -0.1, -0.30], fov: 35 },
+      dam_hes: { position: [-0.6, -6.8, 5.0], target: [-5.1, 1.0, 1.05], fov: 34 },
+      border_downstream: { position: [11.6, -10.8, 7.4], target: [5.6, 1.0, 0.15], fov: 35 },
+      kktc_pipeline: { position: [3.4, -15.6, 4.7], target: [2.85, -4.4, -0.35], fov: 34 },
+      basin_top: { position: [1.3, -0.9, 25.8], target: [1.3, -0.3, 0.2], fov: 36 },
+    },
+  };
 
   function parseDurationSec(opts, defaultSec = 0.65) {
     if (!opts || typeof opts !== 'object') return defaultSec;
@@ -628,12 +648,10 @@ export function createDualWaterScene(containerEl, optionsOrMeta, maybeBuffer, ma
   }
 
   function getPresetDef(mode, presetId) {
+    const heroMode = HERO_CAMERA_PRESETS[mode] || HERO_CAMERA_PRESETS.mavi_vatan;
+    if (heroMode[presetId]) return heroMode[presetId];
     const modePresets = meta.cameraPresets?.[mode] || meta.cameraPresets?.mavi_vatan || {};
-    return modePresets[presetId] || modePresets.isometric || {
-      position: [16.5, -21.5, 14.5],
-      target: [0.6, 0.0, 0.0],
-      fov: 38,
-    };
+    return modePresets[presetId] || heroMode.isometric;
   }
 
   function animateCameraTo(worldPos, worldTarget, targetFov = 38, durationSec = 0.65) {
@@ -740,7 +758,8 @@ export function createDualWaterScene(containerEl, optionsOrMeta, maybeBuffer, ma
         y: p.y,
         screenX: p.screenX,
         screenY: p.screenY,
-        visible: p.visible && layerVis.labels,
+        visible: p.visible,
+        labelsExpanded: Boolean(layerVis.labels),
       });
     }
     return results;

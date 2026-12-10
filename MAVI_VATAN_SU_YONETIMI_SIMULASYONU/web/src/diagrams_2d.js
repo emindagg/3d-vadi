@@ -131,8 +131,8 @@ export function createDiagrams2D({
   onSelectZone = null,
 }) {
   const W = 360;
-  const H = 158;
-  const PAD = { left: 36, right: 10, top: 20, bottom: 24 };
+  const H = 132;
+  const PAD = { left: 36, right: 10, top: 18, bottom: 20 };
   const PLOT_W = W - PAD.left - PAD.right;
   const PLOT_H = H - PAD.top - PAD.bottom;
 
@@ -467,10 +467,10 @@ export function createDiagrams2D({
   // Bottom axis annotations
   const mvBotBase = svgEl('text', {
     x: xBasePx.toFixed(1),
-    y: H - 8,
+    y: H - 6,
     'text-anchor': 'middle',
     fill: '#b45309',
-    'font-size': '8.1',
+    'font-size': '8.0',
     'font-weight': '700',
     'font-family': 'system-ui, sans-serif',
   });
@@ -478,10 +478,10 @@ export function createDiagrams2D({
 
   const mvBotShelf = svgEl('text', {
     x: mvX(-0.6).toFixed(1),
-    y: H - 8,
+    y: H - 6,
     'text-anchor': 'middle',
     fill: '#b45309',
-    'font-size': '8.2',
+    'font-size': '8.0',
     'font-weight': '700',
     'font-family': 'system-ui, sans-serif',
   });
@@ -489,10 +489,10 @@ export function createDiagrams2D({
 
   const mvBotSlope = svgEl('text', {
     x: mvX(4.4).toFixed(1),
-    y: H - 8,
+    y: H - 6,
     'text-anchor': 'middle',
     fill: '#475569',
-    'font-size': '7.9',
+    'font-size': '7.8',
     'font-weight': '600',
     'font-family': 'system-ui, sans-serif',
   });
@@ -500,10 +500,10 @@ export function createDiagrams2D({
 
   const mvBotAbyss = svgEl('text', {
     x: mvX(9.2).toFixed(1),
-    y: H - 8,
+    y: H - 6,
     'text-anchor': 'middle',
     fill: '#334155',
-    'font-size': '7.9',
+    'font-size': '7.8',
     'font-weight': '600',
     'font-family': 'system-ui, sans-serif',
   });
@@ -710,10 +710,10 @@ export function createDiagrams2D({
     mkBsLabel((PAD.left + bsDamPx) * 0.5, PAD.top - 5, 'Yukarı Çığır', '#475569'),
     bsTopIrrigTag,
     mkBsLabel((bsBorderPx + PAD.left + PLOT_W) * 0.5, PAD.top - 5, 'Aşağı Çığır', '#b91c1c'),
-    mkBsLabel(bsDamPx, H - 8, 'Baraj/HES', '#334155'),
-    mkBsLabel(bsX(-1.0), H - 8, 'Tarım', '#475569'),
-    mkBsLabel(bsBorderPx, H - 8, 'Sınır', '#dc2626'),
-    mkBsLabel(bsX(8.6), H - 8, 'Sulak Alan', '#0f766e')
+    mkBsLabel(bsDamPx, H - 6, 'Baraj/HES', '#334155'),
+    mkBsLabel(bsX(-1.0), H - 6, 'Tarım', '#475569'),
+    mkBsLabel(bsBorderPx, H - 6, 'Sınır', '#dc2626'),
+    mkBsLabel(bsX(8.6), H - 6, 'Sulak Alan', '#0f766e')
   );
 
   // Mount both SVGs cleanly
@@ -791,8 +791,12 @@ export function createDiagrams2D({
     const found = rightsBase.find((z) => z.id === selectedZoneId) || rightsBase[1];
     const nmInt = Math.round(nm);
     let rangeStr = found.range;
-    if (found.id === 'kara_sulari') rangeStr = `0 – ${nmInt} Deniz Mili`;
-    else if (found.id === 'bitisik_bolge') rangeStr = `${nmInt} – 24 Deniz Mili`;
+    if (found.id === 'kara_sulari') rangeStr = `0–${nmInt} Mil`;
+    else if (found.id === 'bitisik_bolge') rangeStr = `${nmInt}–24 Mil`;
+    else if (found.id === 'kita_sahanligi') rangeStr = '≤200 Mil';
+    else if (found.id === 'meb') rangeStr = '≤200 Mil';
+    else if (found.id === 'ic_sular') rangeStr = 'Esas Hat';
+    else if (found.id === 'acik_deniz') rangeStr = '>200 Mil';
 
     grid.innerHTML = `
       <div class="right-item">

@@ -7,7 +7,7 @@
       name="description"
       content="COĞ.11.5.5 — Çanak Vadide Sanayi Kirliliği ve Sıcaklık Terselmesi Kapanı 3B Etkileşimli Öğrenci Laboratuvarı: canlı T–Z atmosfer sondaj grafiği, rüzgâr ve baca filtresi deneyi, HKİ ölçümü ve 3B keşif görevleri."
     />
-    <title>Çanak Vadi ve Sıcaklık Terselmesi — COĞ.11.5.5 3B Öğrenci Laboratuvarı</title>
+    <title>Çanak Vadi ve Sıcaklık Terselmesi — COĞ.11.5.5 3B Laboratuvarı</title>
     <link
       rel="icon"
       type="image/svg+xml"
@@ -19,17 +19,15 @@
     <a href="#viewport-stage" class="skip-link visually-hidden">3B çanak vadi sahnesine geç</a>
 
     <div class="app-shell" id="app-shell">
-      <!-- Primary 3D Viewport Stage (>=75% unobstructed screen area) -->
+      <!-- Primary 3D Viewport Stage (>= 82% unobstructed canvas) -->
       <main id="viewport-stage" class="viewport-stage" tabindex="-1" aria-label="3B Çanak Vadi ve Sıcaklık Terselmesi Sahnesi">
         <div id="webgl-container" class="webgl-container"></div>
 
         <!-- Loading Skeleton Overlay -->
         <div id="loading-overlay" class="loading-overlay" role="status" aria-live="polite">
           <div class="loading-card">
-            <div class="loading-header">
-              <span class="loading-eyebrow">COĞ.11.5.5 · 3B ATMOSFER LABORATUVARI</span>
-              <h2 class="loading-title">Çanak Vadi ve Hava Akımı Modeli Hazırlanıyor</h2>
-            </div>
+            <span class="loading-eyebrow">COĞ.11.5.5 · 3B ATMOSFER LABORATUVARI</span>
+            <h2 class="loading-title">Çanak Vadi ve Hava Akımı Modeli Hazırlanıyor</h2>
             <div class="loading-bar-track" aria-hidden="true">
               <div class="loading-bar-fill" id="loading-bar-fill"></div>
             </div>
@@ -46,10 +44,10 @@
           </div>
         </div>
 
-        <!-- Projected 3D Feature Hotspot Layer -->
-        <div id="hotspot-layer" class="hotspot-layer" aria-label="3B Atmosfer ve Topografya Etiketleri"></div>
+        <!-- Projected 3D Feature Hotspot Layer (Jewel Dots by default; hover shows crisp tooltip) -->
+        <div id="hotspot-layer" class="hotspot-layer" aria-label="3B Atmosfer ve Topografya Noktaları"></div>
 
-        <!-- Active 3D Click Task Banner (cleanly above bottom dock) -->
+        <!-- Active 3D Click Task Banner (cleanly above bottom dock during Stages 1-3 click discovery) -->
         <div id="task-target-banner" class="task-target-banner" hidden role="status" aria-live="polite">
           <span class="target-pulse-dot" aria-hidden="true"></span>
           <span class="target-banner-text" id="task-target-text">3B sahne üzerinde hedef bölgeye tıklayın</span>
@@ -72,7 +70,7 @@
               aria-label="Bilgi kartını kapat"
               title="Kapat (Esc)"
             >
-              <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
                 <path d="M5 5l10 10M15 5L5 15" />
               </svg>
             </button>
@@ -85,307 +83,374 @@
           </div>
           <div class="hotspot-pop-actions">
             <button type="button" class="btn-subtle" id="btn-hotspot-focus">
-              <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <svg aria-hidden="true" viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="10" cy="10" r="3.5" />
                 <path d="M10 2.5v2.5M10 15v2.5M2.5 10H5M15 10h2.5" />
               </svg>
-              Kamerayı Odakla
+              Odakla
             </button>
-            <button type="button" class="btn-subtle" id="btn-hotspot-goto-stage">İlgili Aşamaya Git</button>
+            <button type="button" class="btn-subtle" id="btn-hotspot-goto-stage">Aşamaya Git</button>
           </div>
         </aside>
 
-        <!-- Bottom-Left Compact Scale & Cursor Elevation Micro-Readout -->
-        <div class="geo-readout hud-pill" id="geo-readout" aria-live="off">
-          <span class="geo-readout-item">
-            <span class="geo-readout-label">Havza</span>
-            <span class="geo-readout-val">10 × 7 km</span>
-          </span>
-          <span class="geo-sep" aria-hidden="true"></span>
-          <span class="geo-readout-item">
-            <span class="geo-readout-label">Saat</span>
-            <span class="geo-readout-val" id="readout-clock">13:00</span>
-          </span>
-          <span class="geo-sep" aria-hidden="true" id="cursor-sep" hidden></span>
-          <span class="geo-readout-item" id="cursor-elev-wrap" hidden>
-            <span class="geo-readout-label">Yükseklik</span>
-            <span class="geo-readout-val" id="cursor-elev-val">—</span>
-          </span>
+        <!-- Whisper-Quiet Bottom-Left Scale Caption (no bulky container) -->
+        <div class="geo-caption" id="geo-readout" aria-live="off">
+          <span>10 × 7 km</span>
+          <span class="geo-dot" aria-hidden="true">·</span>
+          <span id="readout-clock">13:00</span>
+          <span class="geo-dot" id="cursor-sep" hidden aria-hidden="true">·</span>
+          <span id="cursor-elev-wrap" hidden><span id="cursor-elev-val">—</span></span>
         </div>
       </main>
 
-      <!-- Top-Left Compact Header & Mode Bar -->
+      <!-- Minimal Top-Left Brand Badge -->
       <header class="top-bar">
         <div class="hud-surface brand-pill">
           <div class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
               <path d="M3 18l5-8 3.5 5 3.5-3.5L18 15l3-5.5" />
               <path d="M5 10.5h14" stroke="#f59e0b" stroke-dasharray="2.5 2.5" />
             </svg>
           </div>
           <div class="brand-copy">
-            <h1 class="brand-title">Çanak Vadi ve Sıcaklık Terselmesi</h1>
+            <h1 class="brand-title">Çanak Vadi ve Terselme</h1>
             <span class="brand-sub" id="active-stage-subtitle">COĞ.11.5.5 · 13:00 Normal Gündüz</span>
           </div>
         </div>
+      </header>
 
-        <nav class="hud-surface mode-switch-group" aria-label="Çalışma Modu">
-          <button
-            type="button"
-            class="mode-tab"
-            id="btn-mode-explore"
-            aria-pressed="true"
-            data-mode="explore"
-          >
-            Keşif Modu
-          </button>
-          <button
-            type="button"
-            class="mode-tab"
-            id="btn-mode-task"
-            aria-pressed="false"
-            data-mode="task"
-          >
-            Görev Modu
-            <span class="mode-badge" id="mode-progress-badge">0/4</span>
-          </button>
-        </nav>
+      <!-- Compact 40px Floating Vertical Icon Rail (Popovers Open On Demand) -->
+      <nav class="hud-surface icon-rail" id="icon-rail" aria-label="Sahne Araçları">
+        <button
+          type="button"
+          class="rail-icon-btn"
+          id="btn-rail-camera"
+          popovertarget="camera-popover"
+          aria-expanded="false"
+          aria-label="Kamera Açıları"
+          data-tip="Kamera"
+        >
+          <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3.2 6.8a1.6 1.6 0 0 1 1.6-1.6h1.6l1.1-1.5h5l1.1 1.5h1.6a1.6 1.6 0 0 1 1.6 1.6v7.6a1.6 1.6 0 0 1-1.6 1.6H4.8a1.6 1.6 0 0 1-1.6-1.6V6.8Z" />
+            <circle cx="10" cy="10.6" r="2.7" />
+          </svg>
+        </button>
 
         <button
           type="button"
-          class="hud-surface icon-pill-btn"
-          id="btn-shortcuts"
-          aria-label="Klavye kısayolları ve model notu"
+          class="rail-icon-btn"
+          id="btn-rail-layers"
+          popovertarget="layers-popover"
           aria-expanded="false"
-          aria-controls="shortcuts-popover"
-          title="Klavye Kısayolları (?)"
+          aria-label="Atmosfer Katmanları"
+          data-tip="Katmanlar"
         >
           <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="10" cy="10" r="7.5" />
-            <path d="M7.9 7.8a2.2 2.2 0 0 1 4.2.7c0 1.4-2.1 1.7-2.1 3" />
-            <circle cx="10" cy="14.2" r="0.7" fill="currentColor" stroke="none" />
+            <path d="M10 3.2L3 6.8l7 3.6 7-3.6-7-3.6Z" />
+            <path d="M3 10.4l7 3.6 7-3.6" />
+            <path d="M3 13.8l7 3.4 7-3.4" />
           </svg>
         </button>
-      </header>
 
-      <!-- Shortcuts & Scientific Scope Popover -->
-      <aside id="shortcuts-popover" class="hud-surface shortcuts-popover" hidden aria-labelledby="shortcuts-title">
+        <button
+          type="button"
+          class="rail-icon-btn"
+          id="btn-toggle-pin-labels"
+          aria-pressed="false"
+          aria-label="Etiket İsimlerini Göster veya Gizle"
+          data-tip="Etiket İsimleri"
+        >
+          <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3.5 5.5A1.5 1.5 0 0 1 5 4h4.7a1.5 1.5 0 0 1 1.06.44l5.3 5.3a1.5 1.5 0 0 1 0 2.12l-4.2 4.2a1.5 1.5 0 0 1-2.12 0l-5.3-5.3A1.5 1.5 0 0 1 4 9.7V5.5Z" />
+            <circle cx="7.2" cy="7.2" r="1" fill="currentColor" stroke="none" />
+          </svg>
+        </button>
+
+        <span class="rail-sep" aria-hidden="true"></span>
+
+        <button
+          type="button"
+          class="rail-icon-btn"
+          id="btn-quick-reset-camera"
+          aria-label="Kamerayı Varsayılan Açıya Sıfırla (R)"
+          data-tip="Kamerayı Sıfırla (R)"
+        >
+          <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4.5 10a5.5 5.5 0 1 0 1.4-3.7L4.5 7.5" />
+            <path d="M4.5 4v3.5H8" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          class="rail-icon-btn"
+          id="btn-shortcuts"
+          popovertarget="shortcuts-popover"
+          aria-expanded="false"
+          aria-label="Klavye kısayolları ve model notu"
+          data-tip="Kısayollar (?)"
+        >
+          <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="10" cy="10" r="7.2" />
+            <path d="M8.1 7.9a2 2 0 0 1 3.8.7c0 1.3-1.9 1.6-1.9 2.8" />
+            <circle cx="10" cy="14" r="0.7" fill="currentColor" stroke="none" />
+          </svg>
+        </button>
+      </nav>
+
+      <!-- On-Demand Popover: Camera Presets -->
+      <div id="camera-popover" popover="auto" class="hud-surface rail-popover" role="region" aria-label="Kamera Açıları">
         <div class="popover-head">
-          <h2 id="shortcuts-title">Kısayollar ve Laboratuvar Rehberi</h2>
-          <button type="button" class="icon-close-btn" id="btn-close-shortcuts" aria-label="Kısayol penceresini kapat">
-            <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <span class="popover-title">Kamera Açıları</span>
+          <button
+            type="button"
+            class="mini-text-btn"
+            id="btn-reset-camera"
+            title="Kamerayı sıfırla (R)"
+          >
+            Sıfırla
+          </button>
+        </div>
+        <div
+          role="toolbar"
+          aria-orientation="vertical"
+          focusgroup="toolbar wrap block"
+          aria-label="Kamera Açıları"
+          aria-controls="webgl-container"
+          class="tool-stack"
+        >
+          <button type="button" class="tool-btn" data-camera="isometric" aria-pressed="true">3/4 Görünüm</button>
+          <button type="button" class="tool-btn" data-camera="industry" aria-pressed="false">Sanayi Bölgesi</button>
+          <button type="button" class="tool-btn" data-camera="inversion_side" aria-pressed="false">Terselme Kesiti</button>
+          <button type="button" class="tool-btn" data-camera="top" aria-pressed="false">Kuşbakışı</button>
+          <button type="button" class="tool-btn" data-camera="city" aria-pressed="false">Kent Merkezi</button>
+        </div>
+      </div>
+
+      <!-- On-Demand Popover: Atmospheric Layers -->
+      <div id="layers-popover" popover="auto" class="hud-surface rail-popover" role="region" aria-label="3B Atmosfer Katmanları">
+        <div class="popover-head">
+          <span class="popover-title">3B Katmanlar</span>
+        </div>
+        <div
+          role="toolbar"
+          aria-orientation="vertical"
+          focusgroup="toolbar wrap block"
+          aria-label="3B Atmosfer Katmanları"
+          aria-controls="webgl-container"
+          class="tool-stack"
+        >
+          <button type="button" class="layer-pill" data-layer="inversionLid" aria-pressed="true">
+            <span class="layer-dot dot-lid" aria-hidden="true"></span>
+            <span>Terselme Kapağı</span>
+          </button>
+          <button type="button" class="layer-pill" data-layer="katabaticArrows" aria-pressed="true">
+            <span class="layer-dot dot-katabatic" aria-hidden="true"></span>
+            <span>Katabatik Akış</span>
+          </button>
+          <button type="button" class="layer-pill" data-layer="smog" aria-pressed="true">
+            <span class="layer-dot dot-smog" aria-hidden="true"></span>
+            <span>Hava Kirliliği</span>
+          </button>
+          <button type="button" class="layer-pill" data-layer="labels" aria-pressed="true">
+            <span class="layer-dot dot-labels" aria-hidden="true"></span>
+            <span>3B Nokta Pinleri</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- On-Demand Popover: Shortcuts & Scientific Model Note -->
+      <div id="shortcuts-popover" popover="auto" class="hud-surface rail-popover shortcuts-popover" role="region" aria-labelledby="shortcuts-title">
+        <div class="popover-head">
+          <h2 id="shortcuts-title" class="popover-title">Kısayollar ve Model Notu</h2>
+          <button type="button" class="icon-close-btn" id="btn-close-shortcuts" popovertarget="shortcuts-popover" popovertargetaction="hide" aria-label="Kısayol penceresini kapat">
+            <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
               <path d="M5 5l10 10M15 5L5 15" />
             </svg>
           </button>
         </div>
         <dl class="shortcut-list">
-          <div class="shortcut-row"><dt><kbd>Boşluk</kbd></dt><dd>Günlük döngüyü oynat / duraklat</dd></div>
-          <div class="shortcut-row"><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Döngü zamanını geri / ileri sar</dd></div>
-          <div class="shortcut-row"><dt><kbd>1</kbd>–<kbd>4</kbd></dt><dd>Aşamalar arasında yumuşak geçiş</dd></div>
-          <div class="shortcut-row"><dt><kbd>R</kbd></dt><dd>Kamerayı 3/4 varsayılan açıya sıfırla</dd></div>
-          <div class="shortcut-row"><dt>Sol Sürükle / Tekerlek</dt><dd>3B modeli 360° döndür ve yakınlaştır</dd></div>
+          <div class="shortcut-row"><dt><kbd>Boşluk</kbd></dt><dd>Döngüyü oynat / duraklat</dd></div>
+          <div class="shortcut-row"><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Zamanı geri / ileri sar</dd></div>
+          <div class="shortcut-row"><dt><kbd>1</kbd>–<kbd>4</kbd></dt><dd>Aşamalar arası geçiş</dd></div>
+          <div class="shortcut-row"><dt><kbd>R</kbd></dt><dd>Kamerayı varsayılan açıya sıfırla</dd></div>
+          <div class="shortcut-row"><dt><kbd>L</kbd></dt><dd>3B etiket isimlerini göster / gizle</dd></div>
+          <div class="shortcut-row"><dt>Sürükle / Tekerlek</dt><dd>3B modeli döndür ve yakınlaştır</dd></div>
         </dl>
         <p class="shortcuts-note">
-          <strong>COĞ.11.5.5 İdealize Model Notu:</strong> Bu laboratuvar, kapalı bir çanak vadide radyasyon soğuması, sıcaklık terselmesi ve sanayi salımı arasındaki temel ilişkiyi gösterir. Gerçek kentlerde nem, sinoptik cepheler ve ulaşım kaynaklı salımlar da hava kalitesini etkiler.
+          <strong>COĞ.11.5.5 İdealize Model Notu:</strong> Kapalı bir çanak vadide radyasyon soğuması, sıcaklık terselmesi ve sanayi salımı arasındaki temel ilişkiyi gösterir. Gerçek kentlerde nem, cepheler ve ulaşım salımları da hava kalitesini etkiler.
         </p>
-      </aside>
+      </div>
 
-      <!-- Left Compact Meteorological Control & Camera Rail -->
-      <aside class="left-rail" id="left-rail" aria-label="Kamera, Laboratuvar ve Katman Araçları">
+      <!-- Single Compact Collapsible Right Floating Inspector (Sondaj | Görevler 0/4) -->
+      <aside class="right-panel" id="right-panel" aria-label="Atmosfer Sondajı ve Görev Paneli">
+        <!-- Shown ONLY when inspector is collapsed -->
         <button
           type="button"
-          class="hud-surface rail-collapse-btn"
-          id="btn-toggle-left-rail"
-          aria-expanded="true"
-          aria-controls="left-rail-body"
-          title="Kontrol panelini gizle / göster"
-        >
-          <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12.5 5L7.5 10l5 5" />
-          </svg>
-          <span class="rail-collapse-label">Denetimler</span>
-        </button>
-
-        <div class="hud-surface left-rail-body" id="left-rail-body">
-          <!-- Camera Presets Toolbar -->
-          <div
-            role="toolbar"
-            aria-orientation="vertical"
-            focusgroup="toolbar wrap block"
-            aria-label="Kamera Açıları"
-            aria-controls="webgl-container"
-            class="vertical-toolbar"
-          >
-            <div class="tool-section" role="group" aria-label="Kamera Açıları">
-              <div class="tool-section-head">
-                <span class="tool-heading">Kamera</span>
-                <button
-                  type="button"
-                  class="mini-reset-btn"
-                  id="btn-reset-camera"
-                  title="Kamerayı sıfırla (R)"
-                  aria-label="Kamerayı sıfırla"
-                >
-                  <svg aria-hidden="true" viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M4.5 10a5.5 5.5 0 1 0 1.4-3.7L4.5 7.5" />
-                    <path d="M4.5 4v3.5H8" />
-                  </svg>
-                </button>
-              </div>
-              <div class="tool-stack">
-                <button type="button" class="tool-btn" data-camera="isometric" aria-pressed="true">3/4 Görünüm</button>
-                <button type="button" class="tool-btn" data-camera="industry" aria-pressed="false">Sanayi Bölgesi</button>
-                <button type="button" class="tool-btn" data-camera="inversion_side" aria-pressed="false">Terselme Kesiti</button>
-                <button type="button" class="tool-btn" data-camera="top" aria-pressed="false">Kuşbakışı</button>
-                <button type="button" class="tool-btn" data-camera="city" aria-pressed="false">Kent Merkezi</button>
-              </div>
-            </div>
-          </div>
-
-          <span role="separator" aria-orientation="horizontal" class="tool-divider"></span>
-
-          <!-- Interactive Student Meteorology & Mitigation Sliders -->
-          <div class="tool-section lab-sliders-section" aria-label="Canlı Laboratuvar Değişkenleri">
-            <div class="tool-section-head">
-              <span class="tool-heading">Deney Değişkeni</span>
-              <button type="button" class="mini-text-btn" id="btn-lab-auto" title="Rüzgârı aşama varsayılanına, filtreyi %0'a döndür">
-                Sıfırla
-              </button>
-            </div>
-
-            <div class="lab-control-block">
-              <div class="lab-control-head">
-                <label for="slider-wind" class="lab-label">Rüzgâr Hızı</label>
-                <output for="slider-wind" id="val-wind" class="lab-value">14 km/sa</output>
-              </div>
-              <input
-                type="range"
-                id="slider-wind"
-                class="lab-slider lab-slider-wind"
-                min="0"
-                max="35"
-                step="0.5"
-                value="14"
-                aria-valuetext="14 km/sa"
-              />
-            </div>
-
-            <div class="lab-control-block">
-              <div class="lab-control-head">
-                <label for="slider-filter" class="lab-label">Baca Filtresi</label>
-                <output for="slider-filter" id="val-filter" class="lab-value">%0</output>
-              </div>
-              <input
-                type="range"
-                id="slider-filter"
-                class="lab-slider lab-slider-filter"
-                min="0"
-                max="85"
-                step="1"
-                value="0"
-                aria-valuetext="%0 filtreleme"
-              />
-            </div>
-          </div>
-
-          <span role="separator" aria-orientation="horizontal" class="tool-divider"></span>
-
-          <!-- 3D Atmospheric Layer Toggles -->
-          <div
-            role="toolbar"
-            aria-orientation="vertical"
-            focusgroup="toolbar wrap block"
-            aria-label="3B Atmosfer Katmanları"
-            aria-controls="webgl-container"
-            class="tool-section"
-          >
-            <span class="tool-heading">Katmanlar</span>
-            <div class="tool-stack">
-              <button type="button" class="layer-pill" data-layer="inversionLid" aria-pressed="true">
-                <span class="layer-dot dot-lid" aria-hidden="true"></span>
-                <span>Terselme Kapağı</span>
-              </button>
-              <button type="button" class="layer-pill" data-layer="katabaticArrows" aria-pressed="true">
-                <span class="layer-dot dot-katabatic" aria-hidden="true"></span>
-                <span>Katabatik Akış</span>
-              </button>
-              <button type="button" class="layer-pill" data-layer="smog" aria-pressed="true">
-                <span class="layer-dot dot-smog" aria-hidden="true"></span>
-                <span>Hava Kirliliği</span>
-              </button>
-              <button type="button" class="layer-pill" data-layer="labels" aria-pressed="true">
-                <span class="layer-dot dot-labels" aria-hidden="true"></span>
-                <span>3B Etiketler</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </aside>
-
-      <!-- Right Floating Scientific Drawer: Live T–Z Sounding + HKİ Telemetry + COĞ.11.5.5 Guide/Tasks -->
-      <aside class="right-panel" id="right-panel" aria-label="Atmosfer Sondajı ve Öğrenme Paneli">
-        <button
-          type="button"
-          class="hud-surface panel-collapse-btn"
+          class="hud-surface collapsed-pill-btn"
           id="btn-toggle-right-panel"
           aria-expanded="true"
-          aria-controls="right-panel-stack"
-          title="Sağ paneli gizle / göster"
+          aria-controls="inspector-card"
+          title="Veri ve görev panelini aç"
         >
           <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M7.5 5l5 5-5 5" />
+            <path d="M3.5 14.5h13M5.5 11.5l3-3.5 3 2.5 3.5-5" />
           </svg>
-          <span class="panel-collapse-label">Sondaj &amp; Görev</span>
+          <span>Veri &amp; Görev</span>
+          <span class="mode-badge" id="collapsed-progress-badge">0/4</span>
         </button>
 
-        <div class="right-panel-stack" id="right-panel-stack">
-          <!-- Card 1: Live Synchronized Basin Section + T–Z Atmospheric Sounding + HKİ Telemetry -->
-          <section class="hud-surface panel-card profile-card" aria-labelledby="tz-heading">
-            <div class="card-header">
-              <div class="card-title-group">
-                <span class="tz-badge" aria-hidden="true">T–Z</span>
-                <h2 id="tz-heading" class="card-title">Sondaj Profili</h2>
-              </div>
-              <span class="aqi-pill aqi-good" id="tel-aqi-pill" aria-live="polite">
-                HKİ <strong id="tel-aqi-val">38</strong> · <span id="tel-aqi-cat">İyi</span>
-              </span>
+        <!-- Single Unified Card -->
+        <section class="hud-surface inspector-card" id="inspector-card" aria-label="Sondaj ve Görev Denetçisi">
+          <div class="inspector-header">
+            <div class="inspector-tablist" role="tablist" focusgroup="tablist nomemory" aria-label="Panel Sekmeleri">
+              <button
+                type="button"
+                role="tab"
+                class="inspector-tab"
+                id="btn-mode-explore"
+                data-mode="explore"
+                aria-selected="true"
+                focusgroupstart
+              >
+                Sondaj
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="inspector-tab"
+                id="btn-mode-task"
+                data-mode="task"
+                aria-selected="false"
+              >
+                <span>Görevler</span>
+                <span class="mode-badge" id="mode-progress-badge">0/4</span>
+              </button>
             </div>
 
-            <figure class="tz-figure">
-              <div id="profile-tz-mount" class="tz-svg-mount"></div>
-              <figcaption class="tz-legend" aria-label="Sondaj grafiği lejantı">
-                <span class="tz-leg-item"><i class="swatch swatch-tz-curve" aria-hidden="true"></i>Canlı T–Z</span>
-                <span class="tz-leg-item"><i class="swatch swatch-lid-band" aria-hidden="true"></i>Terselme Kapağı</span>
-                <span class="tz-leg-item"><i class="swatch swatch-cold-pool" aria-hidden="true"></i>Soğuk Havuz</span>
-                <span class="tz-leg-item"><i class="swatch swatch-smog" aria-hidden="true"></i>Smog</span>
-              </figcaption>
-            </figure>
+            <button
+              type="button"
+              class="icon-close-btn"
+              id="btn-collapse-inspector"
+              aria-label="Paneli daralt"
+              title="Paneli daralt"
+            >
+              <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" />
+              </svg>
+            </button>
+          </div>
 
-            <!-- Live Meteorology & Air Quality Telemetry -->
-            <div class="telemetry-grid" aria-label="Canlı hava kalitesi ve sıcaklık ölçümleri">
-              <div class="telemetry-cell">
-                <span class="telemetry-label">PM2.5</span>
-                <span class="telemetry-value" id="tel-pm25">11 µg/m³</span>
-              </div>
-              <div class="telemetry-cell">
-                <span class="telemetry-label">Taban / 580 m</span>
-                <span class="telemetry-value" id="tel-temps">18,0° / 14,9°</span>
-              </div>
-              <div class="telemetry-cell">
-                <span class="telemetry-label">Fark (ΔT)</span>
-                <span class="telemetry-value" id="tel-deltat">-3,1°C</span>
-              </div>
-              <div class="telemetry-cell telemetry-cell-wide">
-                <span class="telemetry-label">Terselme Durumu</span>
-                <span class="telemetry-value telemetry-status" id="tel-inv-status">Normal Dikey Karışım</span>
+          <div class="inspector-panels">
+            <!-- Tab Panel 1: Live T–Z Sounding + Compact Telemetry + 1-Line Stage Context -->
+            <div id="panel-data" role="tabpanel" aria-labelledby="btn-mode-explore" class="inspector-tabpanel">
+              <div class="tabpanel-inner">
+                <div class="data-subheader">
+                  <div class="card-title-group">
+                    <span class="tz-badge" aria-hidden="true">T–Z</span>
+                    <h2 id="tz-heading" class="card-title">Atmosfer Sondajı</h2>
+                  </div>
+                  <span class="aqi-pill aqi-good" id="tel-aqi-pill" aria-live="polite">
+                    HKİ <strong id="tel-aqi-val">38</strong> · <span id="tel-aqi-cat">İyi</span>
+                  </span>
+                </div>
+
+                <figure class="tz-figure">
+                  <div id="profile-tz-mount" class="tz-svg-mount"></div>
+                  <figcaption class="tz-legend" aria-label="Sondaj grafiği lejantı">
+                    <span class="tz-leg-item"><i class="swatch swatch-tz-curve" aria-hidden="true"></i>T–Z</span>
+                    <span class="tz-leg-item"><i class="swatch swatch-lid-band" aria-hidden="true"></i>Kapak</span>
+                    <span class="tz-leg-item"><i class="swatch swatch-cold-pool" aria-hidden="true"></i>Soğuk</span>
+                    <span class="tz-leg-item"><i class="swatch swatch-smog" aria-hidden="true"></i>Smog</span>
+                  </figcaption>
+                </figure>
+
+                <div class="telemetry-grid" aria-label="Canlı hava kalitesi ve sıcaklık ölçümleri">
+                  <div class="telemetry-cell">
+                    <span class="telemetry-label">PM2.5</span>
+                    <span class="telemetry-value" id="tel-pm25">11 µg/m³</span>
+                  </div>
+                  <div class="telemetry-cell">
+                    <span class="telemetry-label">Taban / 580 m</span>
+                    <span class="telemetry-value" id="tel-temps">18,0° / 14,9°</span>
+                  </div>
+                  <div class="telemetry-cell">
+                    <span class="telemetry-label">ΔT</span>
+                    <span class="telemetry-value" id="tel-deltat">-3,1°C</span>
+                  </div>
+                  <div class="telemetry-cell telemetry-cell-wide">
+                    <span class="telemetry-label">Durum</span>
+                    <span class="telemetry-value telemetry-status" id="tel-inv-status">Normal Dikey Karışım</span>
+                  </div>
+                </div>
+
+                <p class="stage-context-line" id="stage-context-note">
+                  13:00 — Yükseklikle normal soğuma (-6,5°C/km) baca gazlarını dağıtır.
+                </p>
               </div>
             </div>
-          </section>
 
-          <!-- Card 2: Dynamic Explore Guide OR COĞ.11.5.5 Guided Progression & Lab Mission -->
-          <section class="hud-surface panel-card progression-card" id="progression-mount" aria-labelledby="prog-heading">
-            <!-- Populated dynamically by progression.js -->
-          </section>
+            <!-- Tab Panel 2: COĞ.11.5.5 Interactive Guided Missions (0/4 -> 4/4) -->
+            <div id="panel-tasks" role="tabpanel" aria-labelledby="btn-mode-task" class="inspector-tabpanel" hidden="until-found">
+              <div class="tabpanel-inner">
+                <div class="progression-card" id="progression-mount">
+                  <!-- Populated dynamically by progression.js -->
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Expandable Deney (Wind & Filter) Floating Bar right above Bottom Dock -->
+      <aside id="lab-popover" class="hud-surface lab-popover" hidden aria-label="Canlı Rüzgâr ve Baca Filtresi Deneyi">
+        <div class="lab-pop-bar">
+          <div class="lab-control-inline">
+            <div class="lab-control-head">
+              <label for="slider-wind" class="lab-label">Rüzgâr Hızı</label>
+              <output for="slider-wind" id="val-wind" class="lab-value">14 km/sa</output>
+            </div>
+            <input
+              type="range"
+              id="slider-wind"
+              class="lab-slider lab-slider-wind"
+              min="0"
+              max="35"
+              step="0.5"
+              value="14"
+              aria-valuetext="14 km/sa"
+            />
+          </div>
+
+          <span class="lab-inline-sep" aria-hidden="true"></span>
+
+          <div class="lab-control-inline">
+            <div class="lab-control-head">
+              <label for="slider-filter" class="lab-label">Baca Filtresi</label>
+              <output for="slider-filter" id="val-filter" class="lab-value">%0</output>
+            </div>
+            <input
+              type="range"
+              id="slider-filter"
+              class="lab-slider lab-slider-filter"
+              min="0"
+              max="85"
+              step="1"
+              value="0"
+              aria-valuetext="%0 filtreleme"
+            />
+          </div>
+
+          <div class="lab-pop-actions">
+            <button type="button" class="mini-text-btn" id="btn-lab-auto" title="Rüzgârı aşama varsayılanına, filtreyi %0'a döndür">
+              Sıfırla
+            </button>
+            <button type="button" class="icon-close-btn" id="btn-close-lab" aria-label="Deney çubuğunu kapat">
+              <svg aria-hidden="true" viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" />
+              </svg>
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -407,10 +472,10 @@
                 aria-label="Döngüyü oynat"
                 title="Oynat / Duraklat (Boşluk)"
               >
-                <svg class="icon-play" aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="currentColor">
+                <svg class="icon-play" aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="currentColor">
                   <path d="M6.2 4.3a.8.8 0 0 1 1.2-.68l9.1 5.7a.8.8 0 0 1 0 1.36l-9.1 5.7a.8.8 0 0 1-1.2-.68V4.3Z" />
                 </svg>
-                <svg class="icon-pause" aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="currentColor">
+                <svg class="icon-pause" aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="currentColor">
                   <rect x="5.2" y="4.2" width="3.4" height="11.6" rx="1" />
                   <rect x="11.4" y="4.2" width="3.4" height="11.6" rx="1" />
                 </svg>
@@ -423,7 +488,7 @@
                 aria-label="Başa sar"
                 title="Başa Sar"
               >
-                <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M4.5 5v10" />
                   <path d="M15.5 5.2L8.3 10l7.2 4.8V5.2Z" fill="currentColor" stroke="none" />
                 </svg>
@@ -458,6 +523,25 @@
               </div>
               <output for="timeline-slider" id="timeline-percent" class="timeline-percent">%0</output>
             </div>
+
+            <span class="dock-sep" aria-hidden="true"></span>
+
+            <button
+              type="button"
+              class="lab-trigger-btn"
+              id="btn-toggle-lab"
+              aria-expanded="false"
+              aria-controls="lab-popover"
+              title="Rüzgâr Hızı ve Baca Filtresi Deneyi"
+            >
+              <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                <path d="M4 6h12M4 14h12" />
+                <circle cx="8" cy="6" r="2" fill="currentColor" />
+                <circle cx="13" cy="14" r="2" fill="currentColor" />
+              </svg>
+              <span>Deney</span>
+              <span class="lab-active-dot" id="lab-active-dot" hidden aria-hidden="true"></span>
+            </button>
           </div>
 
           <div class="stage-tabs" role="group" aria-label="Atmosfer Döngüsü Aşamaları">

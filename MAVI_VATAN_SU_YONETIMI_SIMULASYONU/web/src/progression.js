@@ -329,6 +329,7 @@ function escapeHtml(str) {
 export function createProgressionController({
   mountEl,
   modeBadgeEl,
+  tabBadgeEl,
   bannerEl,
   bannerTextEl,
   onSetSceneMode,
@@ -391,6 +392,7 @@ export function createProgressionController({
   function updateBadge() {
     const comp = computeCompletion();
     if (modeBadgeEl) modeBadgeEl.textContent = `${comp.stagesDone}/4`;
+    if (tabBadgeEl) tabBadgeEl.textContent = `${comp.stagesDone}/4`;
   }
 
   function renderExplore() {

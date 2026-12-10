@@ -19,17 +19,15 @@
     <a href="#viewport-stage" class="skip-link visually-hidden">3B simülasyon sahnesine geç</a>
 
     <div class="app-shell" id="app-shell" data-scene-mode="mavi_vatan">
-      <!-- Primary 3D Viewport Stage -->
+      <!-- Full-bleed 3D Viewport Stage -->
       <main id="viewport-stage" class="viewport-stage" tabindex="-1" aria-label="3B Mavi Vatan ve Sınıraşan Sular Sahnesi">
         <div id="webgl-container" class="webgl-container"></div>
 
-        <!-- Loading Skeleton Overlay -->
+        <!-- Loading Overlay -->
         <div id="loading-overlay" class="loading-overlay" role="status" aria-live="polite">
           <div class="loading-card">
-            <div class="loading-header">
-              <span class="loading-eyebrow">COĞ.11.3.2 · ÇİFT MODLU 3B LABORATUVAR</span>
-              <h2 class="loading-title">Mavi Vatan ve Sınıraşan Havza Hazırlanıyor</h2>
-            </div>
+            <span class="loading-eyebrow">COĞ.11.3.2 · 3B LABORATUVAR</span>
+            <h2 class="loading-title">Mavi Vatan ve Sınıraşan Havza Hazırlanıyor</h2>
             <div class="loading-bar-track" aria-hidden="true">
               <div class="loading-bar-fill" id="loading-bar-fill"></div>
             </div>
@@ -46,17 +44,17 @@
           </div>
         </div>
 
-        <!-- Projected 3D Feature Hotspot Layer -->
-        <div id="hotspot-layer" class="hotspot-layer" aria-label="3B Özellik Etiketleri"></div>
+        <!-- Minimalist Jewel-Dot 3D Hotspot Layer (labels hidden by default; hover shows title, click opens card) -->
+        <div id="hotspot-layer" class="hotspot-layer" aria-label="3B Etkileşimli Noktalar"></div>
 
-        <!-- Active 3D Click Task Banner -->
+        <!-- Active 3D Click Task Banner (visible only during active 3D click discovery tasks) -->
         <div id="task-target-banner" class="task-target-banner" hidden role="status" aria-live="polite">
           <span class="target-pulse-dot" aria-hidden="true"></span>
           <span class="target-banner-text" id="task-target-text">3B sahnede hedef bölgeye tıklayın</span>
           <button type="button" class="target-focus-btn" id="btn-banner-focus">Hedefe Odakla</button>
         </div>
 
-        <!-- Clickable Feature Info Popover -->
+        <!-- Compact Editorial Hotspot Info Popover (opens on jewel-dot or 3D feature click) -->
         <aside
           id="hotspot-popover"
           class="hud-surface hotspot-popover"
@@ -64,7 +62,7 @@
           aria-labelledby="hotspot-pop-title"
         >
           <div class="hotspot-pop-header">
-            <span class="stage-chip" id="hotspot-pop-tag">Mavi Vatan</span>
+            <span class="micro-tag" id="hotspot-pop-tag">Mavi Vatan</span>
             <button
               type="button"
               class="icon-close-btn"
@@ -72,7 +70,7 @@
               aria-label="Bilgi kartını kapat"
               title="Kapat (Esc)"
             >
-              <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
                 <path d="M5 5l10 10M15 5L5 15" />
               </svg>
             </button>
@@ -80,12 +78,12 @@
           <h3 id="hotspot-pop-title" class="hotspot-pop-title">Özellik</h3>
           <p id="hotspot-pop-desc" class="hotspot-pop-desc"></p>
           <div class="hotspot-pop-linkbox">
-            <span class="micro-label" id="hotspot-pop-note-label">COĞ.11.3.2 Stratejik Not</span>
+            <span class="micro-label">COĞ.11.3.2 Stratejik Not</span>
             <p id="hotspot-pop-note"></p>
           </div>
           <div class="hotspot-pop-actions">
             <button type="button" class="btn-subtle" id="btn-hotspot-focus">
-              <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <svg aria-hidden="true" viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="10" cy="10" r="3.5" />
                 <path d="M10 2.5v2.5M10 15v2.5M2.5 10H5M15 10h2.5" />
               </svg>
@@ -93,38 +91,22 @@
             </button>
           </div>
         </aside>
-
-        <!-- Bottom-Left Scale & Cursor Elevation/Depth Readout -->
-        <div class="geo-readout hud-pill" id="geo-readout" aria-live="off">
-          <span class="geo-readout-item">
-            <span class="geo-readout-label">Mod</span>
-            <span class="geo-readout-val" id="readout-mode">Mavi Vatan</span>
-          </span>
-          <span class="geo-sep" aria-hidden="true" id="cursor-sep" hidden></span>
-          <span class="geo-readout-item" id="cursor-elev-wrap" hidden>
-            <span class="geo-readout-label" id="cursor-elev-label">Kot</span>
-            <span class="geo-readout-val" id="cursor-elev-val">—</span>
-          </span>
-        </div>
       </main>
 
-      <!-- Top-Left Compact Header, Dual Scene Mode Switcher & Study Mode Switch -->
+      <!-- Slim 42px Top Floating Bar (Title | Dual Mode Switcher | Görevler + Veri + ?) -->
       <header class="top-bar">
         <div class="hud-surface brand-pill">
-          <div class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 14c2.4-2 4.6-2 7 0s4.6 2 7 0 2.8-1.6 4 0" />
-              <path d="M3 19c2.4-1.8 4.6-1.8 7 0s4.6 1.8 7 0 2.8-1.4 4 0" opacity="0.7" />
-              <circle cx="9.5" cy="7.5" r="2.2" fill="#f59e0b" stroke="none" />
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2.5 11.5c2-1.6 3.8-1.6 5.8 0s3.8 1.6 5.8 0 2.2-1.2 3.4 0" />
+              <path d="M2.5 15.5c2-1.4 3.8-1.4 5.8 0s3.8 1.4 5.8 0 2.2-1.1 3.4 0" opacity="0.65" />
+              <circle cx="8" cy="6.2" r="1.9" fill="#f59e0b" stroke="none" />
             </svg>
-          </div>
-          <div class="brand-copy">
-            <h1 class="brand-title">Mavi Vatan &amp; Sınıraşan Sular</h1>
-            <span class="brand-sub" id="active-mode-subtitle">COĞ.11.3.2 · Mod 1: Deniz Yetki Alanları</span>
-          </div>
+          </span>
+          <h1 class="brand-title">Mavi Vatan &amp; Sınıraşan Sular</h1>
+          <span class="brand-code">COĞ.11.3.2</span>
         </div>
 
-        <!-- Primary Dual-Mode Switcher -->
         <nav class="hud-surface scene-switch-group" aria-label="Simülasyon Modu">
           <button
             type="button"
@@ -146,32 +128,49 @@
           </button>
         </nav>
 
-        <!-- Study Mode Switch -->
-        <nav class="hud-surface mode-switch-group" aria-label="Çalışma Biçimi">
-          <button type="button" class="mode-tab" id="btn-mode-explore" aria-pressed="true" data-mode="explore">
-            Keşif
-          </button>
-          <button type="button" class="mode-tab" id="btn-mode-task" aria-pressed="false" data-mode="task">
-            Görev
+        <div class="top-right-actions">
+          <button
+            type="button"
+            class="hud-surface top-action-btn"
+            id="btn-top-tasks"
+            aria-pressed="false"
+            title="COĞ.11.3.2 Görev Modunu Aç"
+          >
+            <span>Görevler</span>
             <span class="mode-badge" id="mode-progress-badge">0/4</span>
           </button>
-        </nav>
 
-        <button
-          type="button"
-          class="hud-surface icon-pill-btn"
-          id="btn-shortcuts"
-          aria-label="Klavye kısayolları ve model notu"
-          aria-expanded="false"
-          aria-controls="shortcuts-popover"
-          title="Klavye Kısayolları (?)"
-        >
-          <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="10" cy="10" r="7.5" />
-            <path d="M7.9 7.8a2.2 2.2 0 0 1 4.2.7c0 1.4-2.1 1.7-2.1 3" />
-            <circle cx="10" cy="14.2" r="0.7" fill="currentColor" stroke="none" />
-          </svg>
-        </button>
+          <button
+            type="button"
+            class="hud-surface top-action-btn"
+            id="btn-toggle-inspector"
+            aria-expanded="true"
+            aria-controls="inspector-panel"
+            title="Sağ veri panelini aç / kapat"
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3.5" width="14" height="13" rx="2" />
+              <path d="M12.2 3.5v13" />
+            </svg>
+            <span>Veri</span>
+          </button>
+
+          <button
+            type="button"
+            class="hud-surface icon-pill-btn"
+            id="btn-shortcuts"
+            aria-label="Klavye kısayolları ve model notu"
+            aria-expanded="false"
+            aria-controls="shortcuts-popover"
+            title="Kısayollar ve Model Notu (?)"
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="10" cy="10" r="7.5" />
+              <path d="M7.9 7.8a2.2 2.2 0 0 1 4.2.7c0 1.4-2.1 1.7-2.1 3" />
+              <circle cx="10" cy="14.2" r="0.7" fill="currentColor" stroke="none" />
+            </svg>
+          </button>
+        </div>
       </header>
 
       <!-- Shortcuts & Idealized Model Popover -->
@@ -179,309 +178,386 @@
         <div class="popover-head">
           <h2 id="shortcuts-title">Kısayollar ve Model Kapsamı</h2>
           <button type="button" class="icon-close-btn" id="btn-close-shortcuts" aria-label="Kısayol penceresini kapat">
-            <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
               <path d="M5 5l10 10M15 5L5 15" />
             </svg>
           </button>
         </div>
         <dl class="shortcut-list">
-          <div class="shortcut-row"><dt><kbd>1</kbd>–<kbd>4</kbd></dt><dd>4 ana senaryo arasında anında geçiş</dd></div>
-          <div class="shortcut-row"><dt><kbd>M</kbd></dt><dd>Mod 1 (Mavi Vatan) ↔ Mod 2 (Sınıraşan)</dd></div>
-          <div class="shortcut-row"><dt><kbd>R</kbd></dt><dd>Kamerayı 3/4 varsayılan açıya sıfırla</dd></div>
-          <div class="shortcut-row"><dt>Sol Sürükle / Tekerlek</dt><dd>3B modeli 360° döndür ve yakınlaştır</dd></div>
+          <div class="shortcut-row"><dt><kbd>1</kbd>–<kbd>4</kbd></dt><dd>4 temel senaryo (6 Mil, 12 Mil, Kriz, Dengeli)</dd></div>
+          <div class="shortcut-row"><dt><kbd>M</kbd></dt><dd>Mod 1 (Mavi Vatan) ↔ Mod 2 (Sınıraşan Sular)</dd></div>
+          <div class="shortcut-row"><dt><kbd>R</kbd></dt><dd>Kamerayı varsayılan 3/4 açıya sıfırla</dd></div>
+          <div class="shortcut-row"><dt><kbd>L</kbd></dt><dd>3B etiket isimlerini genişlet / gizle</dd></div>
+          <div class="shortcut-row"><dt>Sürükle / Tekerlek</dt><dd>3B modeli 360° döndür ve yakınlaştır</dd></div>
         </dl>
         <p class="shortcuts-note">
           <strong>COĞ.11.3.2 Bilimsel Model Notu:</strong> Deniz yetki mesafeleri (3–200 deniz mili) ile havza su dengesi, kıyı-batimetri ilişkilerini ve 4 boyutlu su yönetimini açıkça kavratmak üzere görsel ölçeklendirilmiş idealize eğitim modelleridir.
         </p>
       </aside>
 
-      <!-- Left Compact Control Rail (Adapts cleanly between Mode 1 and Mode 2) -->
-      <aside class="left-rail" id="left-rail" aria-label="Kamera, Laboratuvar ve Katman Araçları">
-        <button
-          type="button"
-          class="hud-surface rail-collapse-btn"
-          id="btn-toggle-left-rail"
-          aria-expanded="true"
-          aria-controls="left-rail-body"
-          title="Denetim panelini gizle / göster"
+      <!-- Top-Left Minimal 40px Vertical Icon Rail (Popovers closed by default -> >=84% open canvas!) -->
+      <aside class="icon-rail-wrap" id="icon-rail-wrap" aria-label="Sahne Araçları">
+        <div
+          class="hud-surface icon-rail"
+          role="toolbar"
+          aria-orientation="vertical"
+          focusgroup="toolbar wrap block"
+          aria-label="Kamera ve Katman Araçları"
+          aria-controls="webgl-container"
         >
-          <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12.5 5L7.5 10l5 5" />
-          </svg>
-          <span class="rail-collapse-label">Denetimler</span>
-        </button>
-
-        <div class="hud-surface left-rail-body" id="left-rail-body">
-          <!-- Camera Presets (populated dynamically per active mode) -->
-          <div
-            role="toolbar"
-            aria-orientation="vertical"
-            focusgroup="toolbar wrap block"
+          <button
+            type="button"
+            class="rail-icon-btn"
+            id="btn-rail-camera"
+            aria-expanded="false"
+            aria-controls="popover-camera"
+            title="Kamera Açıları"
             aria-label="Kamera Açıları"
-            aria-controls="webgl-container"
-            class="tool-section"
           >
-            <div class="tool-section-head">
-              <span class="tool-heading">Kamera</span>
-              <button type="button" class="mini-reset-btn" id="btn-reset-camera" title="Kamerayı sıfırla (R)" aria-label="Kamerayı sıfırla">
-                <svg aria-hidden="true" viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M4.5 10a5.5 5.5 0 1 0 1.4-3.7L4.5 7.5" />
-                  <path d="M4.5 4v3.5H8" />
-                </svg>
-              </button>
-            </div>
-            <div class="tool-stack" id="camera-buttons-mount"></div>
+            <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 6.5h2.4l1.3-2h6.6l1.3 2H17a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 17 16.5H3A1.5 1.5 0 0 1 1.5 15V8A1.5 1.5 0 0 1 3 6.5Z" />
+              <circle cx="10" cy="11.2" r="2.8" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            class="rail-icon-btn"
+            id="btn-rail-layers"
+            aria-expanded="false"
+            aria-controls="popover-layers"
+            title="Katman Görünürlüğü"
+            aria-label="Katman Görünürlüğü"
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10 3.2 2.5 7.2 10 11.2l7.5-4-7.5-4Z" />
+              <path d="M2.5 10.6 10 14.6l7.5-4" />
+              <path d="M2.5 14 10 18l7.5-4" />
+            </svg>
+          </button>
+
+          <span role="separator" aria-orientation="horizontal" class="rail-sep"></span>
+
+          <button
+            type="button"
+            class="rail-icon-btn"
+            id="btn-reset-camera"
+            title="Kamerayı Sıfırla (R)"
+            aria-label="Kamerayı Sıfırla"
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4.2 10a5.8 5.8 0 1 0 1.5-3.9L4.2 7.4" />
+              <path d="M4.2 3.8v3.6h3.6" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            class="rail-icon-btn"
+            id="btn-toggle-label-text"
+            aria-pressed="false"
+            title="Etiket İsimlerini Göster / Gizle (L)"
+            aria-label="Etiket İsimlerini Göster veya Gizle"
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3.5 5.5A1.5 1.5 0 0 1 5 4h5.4l6.1 6.1a1.5 1.5 0 0 1 0 2.1l-4.3 4.3a1.5 1.5 0 0 1-2.1 0L4 10.4A1.5 1.5 0 0 1 3.5 9.3V5.5Z" />
+              <circle cx="7.2" cy="7.5" r="1.1" fill="currentColor" stroke="none" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- On-Demand Popover: Camera Presets (closed by default) -->
+        <div class="hud-surface rail-popover" id="popover-camera" hidden role="region" aria-label="Kamera Açıları">
+          <div class="popover-head">
+            <span class="popover-title">Kamera Açıları</span>
+            <button type="button" class="icon-close-btn" data-close-rail-popover aria-label="Kamera menüsünü kapat">
+              <svg aria-hidden="true" viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                <path d="M5 5l10 10M15 5L5 15" />
+              </svg>
+            </button>
+          </div>
+          <div class="tool-stack" id="camera-buttons-mount"></div>
+        </div>
+
+        <!-- On-Demand Popover: Layer Toggles (closed by default) -->
+        <div class="hud-surface rail-popover" id="popover-layers" hidden role="region" aria-label="Katman Görünürlüğü">
+          <div class="popover-head">
+            <span class="popover-title">Sahne Katmanları</span>
+            <button type="button" class="icon-close-btn" data-close-rail-popover aria-label="Katman menüsünü kapat">
+              <svg aria-hidden="true" viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                <path d="M5 5l10 10M15 5L5 15" />
+              </svg>
+            </button>
           </div>
 
-          <span role="separator" aria-orientation="horizontal" class="tool-divider"></span>
-
-          <!-- MODE 1 CONTROLS: Maritime Law Territorial Width + Jurisdiction Layers -->
-          <div id="controls-maritime" class="mode-control-pane">
-            <div class="tool-section">
-              <span class="tool-heading">Kara Suları Genişliği</span>
-              <div class="lab-control-block">
-                <div class="lab-control-head">
-                  <label for="slider-nm" class="lab-label">Genişlik</label>
-                  <output for="slider-nm" id="val-nm" class="lab-value">6 Deniz Mili</output>
-                </div>
-                <input
-                  type="range"
-                  id="slider-nm"
-                  class="lab-slider"
-                  min="3"
-                  max="12"
-                  step="1"
-                  value="6"
-                  aria-valuetext="6 Deniz Mili"
-                />
-                <div class="nm-preset-row" role="group" aria-label="Hızlı Deniz Mili Seçimi">
-                  <button type="button" class="mini-chip" data-nm="3" aria-pressed="false">3 Mil</button>
-                  <button type="button" class="mini-chip" data-nm="6" aria-pressed="true">6 Mil</button>
-                  <button type="button" class="mini-chip" data-nm="12" aria-pressed="false">12 Mil</button>
-                </div>
-              </div>
-            </div>
-
-            <span role="separator" aria-orientation="horizontal" class="tool-divider"></span>
-
-            <div class="tool-section" role="group" aria-label="Deniz Yetki Katmanları">
-              <span class="tool-heading">Yetki Katmanları</span>
-              <div class="tool-stack">
-                <button type="button" class="layer-pill" data-layer="icSular" aria-pressed="true">
-                  <span class="layer-dot dot-icsular" aria-hidden="true"></span><span>İç Sular</span>
-                </button>
-                <button type="button" class="layer-pill" data-layer="karaSulari" aria-pressed="true">
-                  <span class="layer-dot dot-karasulari" aria-hidden="true"></span><span>Kara Suları</span>
-                </button>
-                <button type="button" class="layer-pill" data-layer="bitisikBolge" aria-pressed="true">
-                  <span class="layer-dot dot-bitisik" aria-hidden="true"></span><span>Bitişik Bölge</span>
-                </button>
-                <button type="button" class="layer-pill" data-layer="kitaSahanligi" aria-pressed="true">
-                  <span class="layer-dot dot-shelf" aria-hidden="true"></span><span>Kıta Sahanlığı</span>
-                </button>
-                <button type="button" class="layer-pill" data-layer="meb" aria-pressed="true">
-                  <span class="layer-dot dot-meb" aria-hidden="true"></span><span>MEB (200 Mil)</span>
-                </button>
-                <button type="button" class="layer-pill" data-layer="oceanSurface" aria-pressed="true">
-                  <span class="layer-dot dot-ocean" aria-hidden="true"></span><span>Deniz Yüzeyi</span>
-                </button>
-                <button type="button" class="layer-pill" data-layer="labels" aria-pressed="true">
-                  <span class="layer-dot dot-labels" aria-hidden="true"></span><span>3B Etiketler</span>
-                </button>
-              </div>
-            </div>
+          <div id="layers-maritime" class="tool-stack">
+            <button type="button" class="layer-pill" data-layer="icSular" aria-pressed="true">
+              <span class="layer-dot dot-icsular" aria-hidden="true"></span><span>İç Sular</span>
+            </button>
+            <button type="button" class="layer-pill" data-layer="karaSulari" aria-pressed="true">
+              <span class="layer-dot dot-karasulari" aria-hidden="true"></span><span>Kara Suları</span>
+            </button>
+            <button type="button" class="layer-pill" data-layer="bitisikBolge" aria-pressed="true">
+              <span class="layer-dot dot-bitisik" aria-hidden="true"></span><span>Bitişik Bölge</span>
+            </button>
+            <button type="button" class="layer-pill" data-layer="kitaSahanligi" aria-pressed="true">
+              <span class="layer-dot dot-shelf" aria-hidden="true"></span><span>Kıta Sahanlığı</span>
+            </button>
+            <button type="button" class="layer-pill" data-layer="meb" aria-pressed="true">
+              <span class="layer-dot dot-meb" aria-hidden="true"></span><span>MEB (200 Mil)</span>
+            </button>
+            <button type="button" class="layer-pill" data-layer="oceanSurface" aria-pressed="true">
+              <span class="layer-dot dot-ocean" aria-hidden="true"></span><span>Deniz Yüzeyi</span>
+            </button>
+            <button type="button" class="layer-pill" data-layer="labels" aria-pressed="true">
+              <span class="layer-dot dot-labels" aria-hidden="true"></span><span>3B Noktalar</span>
+            </button>
           </div>
 
-          <!-- MODE 2 CONTROLS: Transboundary Water Balance & KKTC Subsea Pipeline -->
-          <div id="controls-basin" class="mode-control-pane" hidden>
-            <div class="tool-section">
-              <div class="tool-section-head">
-                <span class="tool-heading">Havza Senaryosu</span>
-              </div>
-              <div class="scenario-pair">
-                <button type="button" class="mini-chip mini-chip-warn" id="btn-scen-crisis">Su Krizi</button>
-                <button type="button" class="mini-chip mini-chip-ok" id="btn-scen-sustain">Sürdürülebilir</button>
-              </div>
-            </div>
-
-            <div class="tool-section">
-              <span class="tool-heading">Su Yönetimi</span>
-              <div class="lab-control-block">
-                <div class="lab-control-head">
-                  <label for="slider-dam" class="lab-label">Baraj / HES</label>
-                  <output for="slider-dam" id="val-dam" class="lab-value">%45</output>
-                </div>
-                <input type="range" id="slider-dam" class="lab-slider" min="10" max="80" step="1" value="45" aria-valuetext="%45 baraj tutma" />
-              </div>
-
-              <div class="lab-control-block">
-                <div class="lab-control-head">
-                  <label for="slider-irrig" class="lab-label">Tarım Sulama</label>
-                  <output for="slider-irrig" id="val-irrig" class="lab-value">%30</output>
-                </div>
-                <input type="range" id="slider-irrig" class="lab-slider" min="5" max="60" step="1" value="30" aria-valuetext="%30 tarımsal sulama" />
-              </div>
-
-              <div class="lab-control-block">
-                <div class="lab-control-head">
-                  <label for="slider-climate" class="lab-label">İklim / Yağış</label>
-                  <output for="slider-climate" id="val-climate" class="lab-value">%100</output>
-                </div>
-                <input type="range" id="slider-climate" class="lab-slider lab-slider-climate" min="65" max="130" step="1" value="100" aria-valuetext="%100 yağış" />
-              </div>
-
-              <div class="drip-toggle-group" role="group" aria-label="Sulama Yöntemi">
-                <button type="button" class="drip-btn" id="btn-irrig-salma" data-drip="false" aria-pressed="true">Salma (%45 kayıp)</button>
-                <button type="button" class="drip-btn" id="btn-irrig-damla" data-drip="true" aria-pressed="false">Damla (%10 kayıp)</button>
-              </div>
-            </div>
-
-            <span role="separator" aria-orientation="horizontal" class="tool-divider"></span>
-
-            <div class="tool-section" role="group" aria-label="Havza Katmanları">
-              <span class="tool-heading">Katmanlar</span>
-              <div class="tool-stack">
-                <button type="button" class="layer-pill" id="btn-kktc-toggle" aria-pressed="true">
-                  <span class="layer-dot dot-kktc" aria-hidden="true"></span><span>KKTC Su Hattı</span>
-                </button>
-                <button type="button" class="layer-pill" data-layer="borderLine" aria-pressed="true">
-                  <span class="layer-dot dot-border" aria-hidden="true"></span><span>Sınır Hattı</span>
-                </button>
-                <button type="button" class="layer-pill" data-layer="flowArrows" aria-pressed="true">
-                  <span class="layer-dot dot-ocean" aria-hidden="true"></span><span>Akış Okları</span>
-                </button>
-                <button type="button" class="layer-pill" data-layer="labels" aria-pressed="true">
-                  <span class="layer-dot dot-labels" aria-hidden="true"></span><span>3B Etiketler</span>
-                </button>
-              </div>
-            </div>
+          <div id="layers-basin" class="tool-stack" hidden>
+            <button type="button" class="layer-pill" data-layer="borderLine" aria-pressed="true">
+              <span class="layer-dot dot-border" aria-hidden="true"></span><span>Uluslararası Sınır</span>
+            </button>
+            <button type="button" class="layer-pill" data-layer="flowArrows" aria-pressed="true">
+              <span class="layer-dot dot-ocean" aria-hidden="true"></span><span>Akış Okları</span>
+            </button>
+            <button type="button" class="layer-pill" data-layer="irrigationOverlay" aria-pressed="true">
+              <span class="layer-dot dot-icsular" aria-hidden="true"></span><span>Sulama Ağı</span>
+            </button>
+            <button type="button" class="layer-pill" data-layer="labels" aria-pressed="true">
+              <span class="layer-dot dot-labels" aria-hidden="true"></span><span>3B Noktalar</span>
+            </button>
           </div>
         </div>
       </aside>
 
-      <!-- Right Floating Scientific Panel: Live 2D SVG Profile + Matrix/4-Pillar Balance + COĞ.11.3.2 Tasks -->
-      <aside class="right-panel" id="right-panel" aria-label="Bilimsel Profil ve Görev Paneli">
-        <button
-          type="button"
-          class="hud-surface panel-collapse-btn"
-          id="btn-toggle-right-panel"
-          aria-expanded="true"
-          aria-controls="right-panel-stack"
-          title="Sağ paneli gizle / göster"
+      <!-- Top-Right SINGLE Collapsible Floating Inspector (Tab 1: Kesit & Veri | Tab 2: Görevler) -->
+      <aside class="inspector-panel hud-surface" id="inspector-panel" aria-label="Veri Kesiti ve Görev Paneli">
+        <div class="inspector-header">
+          <div class="inspector-tabs" role="tablist" aria-label="İnceleme Sekmeleri">
+            <button
+              type="button"
+              class="inspector-tab"
+              id="tab-inspector-data"
+              role="tab"
+              aria-selected="true"
+              aria-controls="pane-inspector-data"
+            >
+              Kesit &amp; Veri
+            </button>
+            <button
+              type="button"
+              class="inspector-tab"
+              id="tab-inspector-tasks"
+              role="tab"
+              aria-selected="false"
+              aria-controls="pane-inspector-tasks"
+            >
+              Görevler
+              <span class="tab-count" id="tab-progress-badge">0/4</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            class="icon-close-btn"
+            id="btn-collapse-inspector"
+            aria-label="Paneli gizle"
+            title="Paneli gizle"
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <path d="M5 5l10 10M15 5L5 15" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- TAB 1: Live 2D SVG Profile + Compact Telemetry + Rights Matrix / 4-Pillar Balance -->
+        <div class="inspector-body" id="pane-inspector-data" role="tabpanel" aria-labelledby="tab-inspector-data">
+          <div class="diag-subhead">
+            <div class="card-title-group">
+              <span class="diag-badge" id="diag-badge" aria-hidden="true">BATİMETRİ</span>
+              <h2 id="diag-heading" class="card-title">Deniz Yetki Kesiti</h2>
+            </div>
+            <span class="status-pill status-ok" id="diag-status-pill">6 Mil · Dengeli</span>
+          </div>
+
+          <div id="diagram-2d-mount" class="diag-svg-mount"></div>
+
+          <!-- Mode 1 Sub-panel -->
+          <div id="metrics-maritime" class="metrics-pane">
+            <div class="corridor-strip">
+              <div class="corridor-cell">
+                <span class="telemetry-label">Kara Suları</span>
+                <span class="telemetry-value" id="mv-nm-val">6 Mil</span>
+              </div>
+              <div class="corridor-cell">
+                <span class="telemetry-label">Açık Deniz</span>
+                <span class="telemetry-value" id="mv-corridor-val">%56</span>
+              </div>
+              <div class="corridor-cell">
+                <span class="telemetry-label">Sahanlık</span>
+                <span class="telemetry-value" id="mv-shelf-val">≤200 m</span>
+              </div>
+            </div>
+
+            <div class="rights-matrix">
+              <div class="rights-tabs" id="rights-tabs" role="tablist" aria-label="Deniz Yetki Alanı Hakları">
+                <button type="button" class="rights-tab" data-zone="ic_sular" aria-selected="false">İç S.</button>
+                <button type="button" class="rights-tab" data-zone="kara_sulari" aria-selected="true">Kara S.</button>
+                <button type="button" class="rights-tab" data-zone="bitisik_bolge" aria-selected="false">Bitişik</button>
+                <button type="button" class="rights-tab" data-zone="kita_sahanligi" aria-selected="false">Kıta S.</button>
+                <button type="button" class="rights-tab" data-zone="meb" aria-selected="false">MEB</button>
+                <button type="button" class="rights-tab" data-zone="acik_deniz" aria-selected="false">Açık D.</button>
+              </div>
+              <div class="rights-grid" id="rights-grid"></div>
+            </div>
+          </div>
+
+          <!-- Mode 2 Sub-panel -->
+          <div id="metrics-basin" class="metrics-pane" hidden>
+            <div class="corridor-strip">
+              <div class="corridor-cell">
+                <span class="telemetry-label">HES Gücü</span>
+                <span class="telemetry-value" id="bs-hes-val">535 MW</span>
+              </div>
+              <div class="corridor-cell">
+                <span class="telemetry-label">Sınır Debisi</span>
+                <span class="telemetry-value" id="bs-border-q">372 m³/s</span>
+              </div>
+              <div class="corridor-cell">
+                <span class="telemetry-label">KKTC Hattı</span>
+                <span class="telemetry-value" id="bs-kktc-val">75 hm³/y</span>
+              </div>
+            </div>
+
+            <div class="pillar-grid" aria-label="4 Boyutlu COĞ.11.3.2 Denge Göstergesi">
+              <div class="pillar-row">
+                <div class="pillar-head"><span>Ekonomik (HES &amp; Tarım)</span><strong id="pil-eco-val">%96</strong></div>
+                <div class="pillar-track"><div class="pillar-bar bar-eco" id="pil-eco-bar" style="width: 96%"></div></div>
+              </div>
+              <div class="pillar-row">
+                <div class="pillar-head"><span>Çevresel (Debi &amp; Sulak)</span><strong id="pil-env-val">%97</strong></div>
+                <div class="pillar-track"><div class="pillar-bar bar-env" id="pil-env-bar" style="width: 97%"></div></div>
+              </div>
+              <div class="pillar-row">
+                <div class="pillar-head"><span>Politik (Su Diplomasisi)</span><strong id="pil-pol-val">%97</strong></div>
+                <div class="pillar-track"><div class="pillar-bar bar-pol" id="pil-pol-bar" style="width: 97%"></div></div>
+              </div>
+              <div class="pillar-row">
+                <div class="pillar-head"><span>Sosyokültürel (Refah)</span><strong id="pil-soc-val">%94</strong></div>
+                <div class="pillar-track"><div class="pillar-bar bar-soc" id="pil-soc-bar" style="width: 94%"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: Guided COĞ.11.3.2 4-Stage Tasks (mounts directly inside same inspector) -->
+        <div
+          class="inspector-body inspector-tasks"
+          id="pane-inspector-tasks"
+          role="tabpanel"
+          aria-labelledby="tab-inspector-tasks"
+          hidden
         >
-          <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M7.5 5l5 5-5 5" />
-          </svg>
-          <span class="panel-collapse-label">Profil &amp; Görev</span>
-        </button>
-
-        <div class="right-panel-stack" id="right-panel-stack">
-          <!-- Card 1: Mode-Adaptive Live 2D SVG Diagram & Telemetry -->
-          <section class="hud-surface panel-card diagram-card" aria-labelledby="diag-heading">
-            <div class="card-header">
-              <div class="card-title-group">
-                <span class="diag-badge" id="diag-badge" aria-hidden="true">BATİMETRİ</span>
-                <h2 id="diag-heading" class="card-title">Deniz Yetki Kesiti</h2>
-              </div>
-              <span class="status-pill status-ok" id="diag-status-pill">6 Deniz Mili</span>
-            </div>
-
-            <!-- Live 2D SVG Container (switches cleanly between Bathymetry SVG & Longitudinal Discharge SVG) -->
-            <div id="diagram-2d-mount" class="diag-svg-mount"></div>
-
-            <!-- Mode 1 Sub-panel: Semi-Enclosed Sea Corridor Impact + Interactive Rights Matrix -->
-            <div id="metrics-maritime" class="metrics-pane">
-              <div class="corridor-strip">
-                <div class="corridor-cell">
-                  <span class="telemetry-label">Kara Suları</span>
-                  <span class="telemetry-value" id="mv-nm-val">6 Mil</span>
-                </div>
-                <div class="corridor-cell">
-                  <span class="telemetry-label">Açık Deniz Payı</span>
-                  <span class="telemetry-value" id="mv-corridor-val">%56</span>
-                </div>
-                <div class="corridor-cell">
-                  <span class="telemetry-label">Kıta Sahanlığı</span>
-                  <span class="telemetry-value" id="mv-shelf-val">≤200 m</span>
-                </div>
-              </div>
-
-              <div class="rights-matrix">
-                <div class="rights-tabs" id="rights-tabs" role="tablist" aria-label="Deniz Yetki Alanı Hakları">
-                  <button type="button" class="rights-tab" data-zone="ic_sular" aria-selected="false">İç S.</button>
-                  <button type="button" class="rights-tab" data-zone="kara_sulari" aria-selected="true">Kara S.</button>
-                  <button type="button" class="rights-tab" data-zone="bitisik_bolge" aria-selected="false">Bitişik</button>
-                  <button type="button" class="rights-tab" data-zone="kita_sahanligi" aria-selected="false">Kıta S.</button>
-                  <button type="button" class="rights-tab" data-zone="meb" aria-selected="false">MEB</button>
-                  <button type="button" class="rights-tab" data-zone="acik_deniz" aria-selected="false">Açık D.</button>
-                </div>
-                <div class="rights-grid" id="rights-grid"></div>
-              </div>
-            </div>
-
-            <!-- Mode 2 Sub-panel: 4-Pillar COĞ.11.3.2 Strategic Balance Card -->
-            <div id="metrics-basin" class="metrics-pane" hidden>
-              <div class="corridor-strip">
-                <div class="corridor-cell">
-                  <span class="telemetry-label">HES Gücü</span>
-                  <span class="telemetry-value" id="bs-hes-val">535 MW</span>
-                </div>
-                <div class="corridor-cell">
-                  <span class="telemetry-label">Sınır Debisi</span>
-                  <span class="telemetry-value" id="bs-border-q">372 m³/s</span>
-                </div>
-                <div class="corridor-cell">
-                  <span class="telemetry-label">KKTC İletimi</span>
-                  <span class="telemetry-value" id="bs-kktc-val">75 hm³/y</span>
-                </div>
-              </div>
-
-              <div class="pillar-grid" aria-label="4 Boyutlu COĞ.11.3.2 Denge Göstergesi">
-                <div class="pillar-row">
-                  <div class="pillar-head"><span>Ekonomik (HES &amp; Tarım)</span><strong id="pil-eco-val">%75</strong></div>
-                  <div class="pillar-track"><div class="pillar-bar bar-eco" id="pil-eco-bar" style="width: 75%"></div></div>
-                </div>
-                <div class="pillar-row">
-                  <div class="pillar-head"><span>Çevresel (Debi &amp; Sulak Alan)</span><strong id="pil-env-val">%70</strong></div>
-                  <div class="pillar-track"><div class="pillar-bar bar-env" id="pil-env-bar" style="width: 70%"></div></div>
-                </div>
-                <div class="pillar-row">
-                  <div class="pillar-head"><span>Politik (Su Diplomasisi)</span><strong id="pil-pol-val">%72</strong></div>
-                  <div class="pillar-track"><div class="pillar-bar bar-pol" id="pil-pol-bar" style="width: 72%"></div></div>
-                </div>
-                <div class="pillar-row">
-                  <div class="pillar-head"><span>Sosyokültürel (Refah &amp; KKTC)</span><strong id="pil-soc-val">%78</strong></div>
-                  <div class="pillar-track"><div class="pillar-bar bar-soc" id="pil-soc-bar" style="width: 78%"></div></div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- Card 2: Dynamic Explore Guide OR COĞ.11.3.2 4-Stage Guided Progression -->
-          <section class="hud-surface panel-card progression-card" id="progression-mount" aria-labelledby="prog-heading"></section>
+          <div id="progression-mount" class="progression-inner"></div>
         </div>
       </aside>
 
-      <!-- Bottom Compact 4-Scenario Dock -->
-      <footer class="bottom-dock-wrap" aria-label="4 Temel Öğretim Senaryosu">
-        <div class="hud-surface bottom-dock">
-          <div class="stage-tabs" role="group" aria-label="COĞ.11.3.2 Senaryo Geçişleri">
-            <button type="button" class="stage-tab" data-scenario="1" aria-pressed="true">
-              <span class="stage-num">1</span>
-              <span class="stage-name">Mavi Vatan (6 Mil)</span>
+      <!-- ONE Clean Bottom Centered Experiment Control Capsule (zero duplicate mode/stage buttons!) -->
+      <footer class="bottom-capsule-wrap" aria-label="Canlı Deney Denetimleri">
+        <!-- Mode 1 Capsule: Maritime Territorial Sea Width -->
+        <div class="hud-surface bottom-capsule capsule-maritime" id="capsule-maritime">
+          <span class="cap-label">Kara Suları</span>
+          <div class="nm-preset-row" role="group" aria-label="Hızlı Deniz Mili Seçimi">
+            <button type="button" class="mini-chip" data-nm="3" aria-pressed="false">3 Mil</button>
+            <button type="button" class="mini-chip" data-nm="6" aria-pressed="true">6 Mil</button>
+            <button type="button" class="mini-chip" data-nm="12" aria-pressed="false">12 Mil</button>
+          </div>
+          <div class="cap-slider-wrap">
+            <input
+              type="range"
+              id="slider-nm"
+              class="lab-slider"
+              min="3"
+              max="12"
+              step="1"
+              value="6"
+              aria-label="Kara Suları Genişliği (Deniz Mili)"
+              aria-valuetext="6 Deniz Mili"
+            />
+            <output for="slider-nm" id="val-nm" class="cap-value">6 Mil</output>
+          </div>
+          <span class="cap-sep" aria-hidden="true"></span>
+          <span class="cap-corridor-chip" id="cap-corridor-chip">Açık Deniz: <strong>%56</strong></span>
+          <span class="cap-elev-chip" id="cursor-elev-wrap" hidden>
+            <span id="cursor-elev-label">Derinlik</span>
+            <strong id="cursor-elev-val">—</strong>
+          </span>
+        </div>
+
+        <!-- Mode 2 Capsule: Transboundary Water Balance + Inline Compact Sliders -->
+        <div class="hud-surface bottom-capsule capsule-basin" id="capsule-basin" hidden>
+          <div class="cap-row cap-row-primary">
+            <div class="cap-seg" role="group" aria-label="Hızlı Senaryolar">
+              <button type="button" class="mini-chip mini-chip-warn" id="btn-scen-crisis">Kriz</button>
+              <button type="button" class="mini-chip mini-chip-ok" id="btn-scen-sustain">Dengeli</button>
+            </div>
+
+            <span class="cap-sep" aria-hidden="true"></span>
+
+            <div class="cap-seg" role="group" aria-label="Sulama Yöntemi">
+              <button type="button" class="drip-btn" id="btn-irrig-salma" data-drip="false" aria-pressed="true">Salma (%45)</button>
+              <button type="button" class="drip-btn" id="btn-irrig-damla" data-drip="true" aria-pressed="false">Damla (%10)</button>
+            </div>
+
+            <span class="cap-sep" aria-hidden="true"></span>
+
+            <button type="button" class="kktc-toggle-chip" id="btn-kktc-toggle" aria-pressed="true">
+              <span class="layer-dot dot-kktc" aria-hidden="true"></span>
+              <span>KKTC</span>
             </button>
-            <button type="button" class="stage-tab" data-scenario="2" aria-pressed="false">
-              <span class="stage-num">2</span>
-              <span class="stage-name">12 Mil &amp; MEB</span>
+
+            <span class="cap-sep" aria-hidden="true"></span>
+
+            <button
+              type="button"
+              class="cap-sliders-toggle"
+              id="btn-toggle-basin-sliders"
+              aria-expanded="true"
+              aria-controls="basin-sliders-row"
+              title="Debi kaydırıcılarını daralt / aç"
+            >
+              <span>Debi</span>
+              <svg aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 6l4 4 4-4" />
+              </svg>
             </button>
-            <button type="button" class="stage-tab" data-scenario="3" aria-pressed="false">
-              <span class="stage-num">3</span>
-              <span class="stage-name">Havza Su Krizi</span>
-            </button>
-            <button type="button" class="stage-tab" data-scenario="4" aria-pressed="false">
-              <span class="stage-num">4</span>
-              <span class="stage-name">Sürdürülebilir &amp; KKTC</span>
-            </button>
+          </div>
+
+          <div class="cap-row cap-row-sliders" id="basin-sliders-row">
+            <div class="inline-slider-field">
+              <div class="inline-slider-head">
+                <label for="slider-dam">Baraj / HES</label>
+                <output for="slider-dam" id="val-dam">%45</output>
+              </div>
+              <input type="range" id="slider-dam" class="lab-slider" min="10" max="80" step="1" value="45" aria-valuetext="%45 baraj tutma" />
+            </div>
+
+            <div class="inline-slider-field">
+              <div class="inline-slider-head">
+                <label for="slider-irrig">Sulama</label>
+                <output for="slider-irrig" id="val-irrig">%30</output>
+              </div>
+              <input type="range" id="slider-irrig" class="lab-slider" min="5" max="60" step="1" value="30" aria-valuetext="%30 tarımsal sulama" />
+            </div>
+
+            <div class="inline-slider-field">
+              <div class="inline-slider-head">
+                <label for="slider-climate">Yağış</label>
+                <output for="slider-climate" id="val-climate">%100</output>
+              </div>
+              <input type="range" id="slider-climate" class="lab-slider lab-slider-climate" min="65" max="130" step="1" value="100" aria-valuetext="%100 yağış" />
+            </div>
           </div>
         </div>
       </footer>

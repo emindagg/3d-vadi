@@ -1,8 +1,12 @@
 /**
- * app.js — Main Dual-Mode Application Controller for
+ * app.js — Minimalist Dual-Mode Application Controller for
  * Mavi Vatan Deniz Yetki Alanları & Sınıraşan Sular Laboratuvarı (COĞ.11.3.2).
- * Wires Three.js WebGL scene3d, live 2D SVG diagrams, interactive Rights Matrix,
- * 4-pillar water balance laboratory, projected 3D hotspot pills, and 4-stage tasks.
+ * Implements an uncluttered museum-instrument HUD (>= 84% unobstructed 3D viewport):
+ *   - Slim 42px top bar (title | dual mode switch | Görevler + Veri + ?)
+ *   - Top-left 40px vertical icon rail with on-demand Kamera & Katmanlar popovers
+ *   - Single collapsible top-right inspector (Tab 1: Kesit & Veri | Tab 2: Görevler)
+ *   - One clean bottom centered experiment capsule
+ *   - Minimalist 14px translucent jewel-dot 3D hotspots (hover shows label, click opens popover)
  */
 
 import { createDualWaterScene } from './scene3d.js';
@@ -35,6 +39,21 @@ const MARITIME_ZONE_IDS = new Set([
   'acik_deniz',
 ]);
 
+const PIN_COLORS = {
+  ic_sular: '#0f766e',
+  kara_sulari: '#0284c7',
+  bitisik_bolge: '#0891b2',
+  kita_sahanligi: '#d97706',
+  sondaj_gemisi: '#d97706',
+  meb: '#2563eb',
+  acik_deniz: '#1e3a5f',
+  baraj_hes: '#0284c7',
+  sulama_ovasi: '#2b7a4b',
+  sinir_hatti: '#c8332b',
+  asagi_cigir: '#0f766e',
+  kktc_hatti: '#0284c7',
+};
+
 function syncRangeVisual(el) {
   if (!el) return;
   el.style.setProperty('--control-value', String(el.value));
@@ -45,58 +64,34 @@ function syncRangeVisual(el) {
 function setupRovingToolbar(toolbarEl) {
   if (!toolbarEl || 'focusGroup' in HTMLElement.prototype) return;
 
-  const getItems = () =>
-    Array.from(toolbarEl.querySelectorAll('button:not([disabled]):not(.mini-reset-btn)'));
-
-  const syncTabIndices = () => {
-    const items = getItems();
-    if (!items.length) return;
-    let activeIdx = items.findIndex((b) => b.getAttribute('aria-pressed') === 'true');
-    if (activeIdx < 0) activeIdx = 0;
-    items.forEach((b, i) => {
-      b.tabIndex = i === activeIdx ? 0 : -1;
-    });
-  };
-
-  syncTabIndices();
+  const getItems = () => Array.from(toolbarEl.querySelectorAll('button:not([disabled])'));
+  const items = getItems();
+  if (!items.length) return;
+  items.forEach((b, i) => {
+    b.tabIndex = i === 0 ? 0 : -1;
+  });
 
   if (toolbarEl.dataset.rovingBound === 'true') return;
   toolbarEl.dataset.rovingBound = 'true';
 
   toolbarEl.addEventListener('keydown', (event) => {
-    const items = getItems();
-    if (!items.length) return;
-    const current = document.activeElement;
-    const idx = items.indexOf(current);
+    const btns = getItems();
+    const idx = btns.indexOf(document.activeElement);
     if (idx < 0) return;
 
     let nextIdx = -1;
-    if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
-      nextIdx = (idx + 1) % items.length;
-    } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
-      nextIdx = (idx - 1 + items.length) % items.length;
-    } else if (event.key === 'Home') {
-      nextIdx = 0;
-    } else if (event.key === 'End') {
-      nextIdx = items.length - 1;
-    }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowRight') nextIdx = (idx + 1) % btns.length;
+    else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') nextIdx = (idx - 1 + btns.length) % btns.length;
+    else if (event.key === 'Home') nextIdx = 0;
+    else if (event.key === 'End') nextIdx = btns.length - 1;
+
     if (nextIdx >= 0) {
       event.preventDefault();
-      items.forEach((b, i) => {
+      btns.forEach((b, i) => {
         b.tabIndex = i === nextIdx ? 0 : -1;
       });
-      items[nextIdx].focus();
+      btns[nextIdx].focus();
     }
-  });
-
-  toolbarEl.addEventListener('click', (event) => {
-    const btn = event.target.closest('button');
-    if (!btn || btn.classList.contains('mini-reset-btn')) return;
-    const items = getItems();
-    if (!items.includes(btn)) return;
-    items.forEach((b) => {
-      b.tabIndex = b === btn ? 0 : -1;
-    });
   });
 }
 
@@ -109,7 +104,7 @@ async function loadSimulationAssets(onProgress) {
   const meta = await metaResp.json();
 
   const binFile = meta.binaryFile || 'sim_data.vdem';
-  onProgress?.(46, `Çift modlu yükseklik ve batimetri paketi (${binFile}) indiriliyor…`);
+  onProgress?.(46, `Batimetri ve havza paketi (${binFile}) yükleniyor…`);
   const binResp = await fetch(`./data/${binFile}`, { cache: 'no-cache' });
   if (!binResp.ok || binResp.status === 204) {
     throw new Error(`${binFile} okunamadı (HTTP ${binResp.status}).`);
@@ -145,44 +140,39 @@ async function initApp() {
     hotspotPopNote: document.getElementById('hotspot-pop-note'),
     btnCloseHotspot: document.getElementById('btn-close-hotspot'),
     btnHotspotFocus: document.getElementById('btn-hotspot-focus'),
-    readoutMode: document.getElementById('readout-mode'),
-    cursorSep: document.getElementById('cursor-sep'),
-    cursorElevWrap: document.getElementById('cursor-elev-wrap'),
-    cursorElevLabel: document.getElementById('cursor-elev-label'),
-    cursorElevVal: document.getElementById('cursor-elev-val'),
-    activeModeSubtitle: document.getElementById('active-mode-subtitle'),
+
+    // Top slim bar
     btnSceneMaritime: document.getElementById('btn-scene-maritime'),
     btnSceneBasin: document.getElementById('btn-scene-basin'),
-    btnModeExplore: document.getElementById('btn-mode-explore'),
-    btnModeTask: document.getElementById('btn-mode-task'),
+    btnTopTasks: document.getElementById('btn-top-tasks'),
     modeProgressBadge: document.getElementById('mode-progress-badge'),
+    btnToggleInspector: document.getElementById('btn-toggle-inspector'),
     btnShortcuts: document.getElementById('btn-shortcuts'),
     shortcutsPopover: document.getElementById('shortcuts-popover'),
     btnCloseShortcuts: document.getElementById('btn-close-shortcuts'),
-    leftRail: document.getElementById('left-rail'),
-    btnToggleLeftRail: document.getElementById('btn-toggle-left-rail'),
-    rightPanel: document.getElementById('right-panel'),
-    btnToggleRightPanel: document.getElementById('btn-toggle-right-panel'),
-    cameraToolbar: document.querySelector('#left-rail-body [role="toolbar"]'),
-    cameraButtonsMount: document.getElementById('camera-buttons-mount'),
+
+    // Top-left minimal icon rail & popovers
+    iconRailWrap: document.getElementById('icon-rail-wrap'),
+    iconRailToolbar: document.querySelector('#icon-rail-wrap [role="toolbar"]'),
+    btnRailCamera: document.getElementById('btn-rail-camera'),
+    btnRailLayers: document.getElementById('btn-rail-layers'),
     btnResetCamera: document.getElementById('btn-reset-camera'),
-    controlsMaritime: document.getElementById('controls-maritime'),
-    controlsBasin: document.getElementById('controls-basin'),
-    sliderNm: document.getElementById('slider-nm'),
-    valNm: document.getElementById('val-nm'),
-    nmPresetBtns: Array.from(document.querySelectorAll('.nm-preset-row .mini-chip')),
-    btnScenCrisis: document.getElementById('btn-scen-crisis'),
-    btnScenSustain: document.getElementById('btn-scen-sustain'),
-    sliderDam: document.getElementById('slider-dam'),
-    valDam: document.getElementById('val-dam'),
-    sliderIrrig: document.getElementById('slider-irrig'),
-    valIrrig: document.getElementById('val-irrig'),
-    sliderClimate: document.getElementById('slider-climate'),
-    valClimate: document.getElementById('val-climate'),
-    btnIrrigSalma: document.getElementById('btn-irrig-salma'),
-    btnIrrigDamla: document.getElementById('btn-irrig-damla'),
-    btnKktcToggle: document.getElementById('btn-kktc-toggle'),
+    btnToggleLabelText: document.getElementById('btn-toggle-label-text'),
+    popoverCamera: document.getElementById('popover-camera'),
+    popoverLayers: document.getElementById('popover-layers'),
+    cameraButtonsMount: document.getElementById('camera-buttons-mount'),
+    layersMaritime: document.getElementById('layers-maritime'),
+    layersBasin: document.getElementById('layers-basin'),
     layerBtns: Array.from(document.querySelectorAll('.layer-pill[data-layer]')),
+
+    // Single top-right collapsible inspector
+    inspectorPanel: document.getElementById('inspector-panel'),
+    tabInspectorData: document.getElementById('tab-inspector-data'),
+    tabInspectorTasks: document.getElementById('tab-inspector-tasks'),
+    tabProgressBadge: document.getElementById('tab-progress-badge'),
+    btnCollapseInspector: document.getElementById('btn-collapse-inspector'),
+    paneInspectorData: document.getElementById('pane-inspector-data'),
+    paneInspectorTasks: document.getElementById('pane-inspector-tasks'),
     diagBadge: document.getElementById('diag-badge'),
     diagHeading: document.getElementById('diag-heading'),
     diagStatusPill: document.getElementById('diag-status-pill'),
@@ -206,7 +196,31 @@ async function initApp() {
     pilSocVal: document.getElementById('pil-soc-val'),
     pilSocBar: document.getElementById('pil-soc-bar'),
     progressionMount: document.getElementById('progression-mount'),
-    scenarioBtns: Array.from(document.querySelectorAll('.stage-tab[data-scenario]')),
+
+    // Single bottom experiment capsule
+    capsuleMaritime: document.getElementById('capsule-maritime'),
+    capsuleBasin: document.getElementById('capsule-basin'),
+    sliderNm: document.getElementById('slider-nm'),
+    valNm: document.getElementById('val-nm'),
+    nmPresetBtns: Array.from(document.querySelectorAll('.nm-preset-row .mini-chip')),
+    capCorridorChip: document.getElementById('cap-corridor-chip'),
+    cursorElevWrap: document.getElementById('cursor-elev-wrap'),
+    cursorElevLabel: document.getElementById('cursor-elev-label'),
+    cursorElevVal: document.getElementById('cursor-elev-val'),
+    btnScenCrisis: document.getElementById('btn-scen-crisis'),
+    btnScenSustain: document.getElementById('btn-scen-sustain'),
+    btnIrrigSalma: document.getElementById('btn-irrig-salma'),
+    btnIrrigDamla: document.getElementById('btn-irrig-damla'),
+    btnKktcToggle: document.getElementById('btn-kktc-toggle'),
+    btnToggleBasinSliders: document.getElementById('btn-toggle-basin-sliders'),
+    basinSlidersRow: document.getElementById('basin-sliders-row'),
+    sliderDam: document.getElementById('slider-dam'),
+    valDam: document.getElementById('val-dam'),
+    sliderIrrig: document.getElementById('slider-irrig'),
+    valIrrig: document.getElementById('val-irrig'),
+    sliderClimate: document.getElementById('slider-climate'),
+    valClimate: document.getElementById('val-climate'),
+
     srStatus: document.getElementById('sr-status'),
   };
 
@@ -243,8 +257,10 @@ async function initApp() {
   // Application State
   let activeMode = 'mavi_vatan';
   let activeCameraPreset = 'isometric';
-  let activeScenario = 1;
   let territorialNm = 6;
+  let showLabelText = false; // Minimalist default: jewel dots only; hover reveals title
+  let inspectorOpen = true;
+  let inspectorTab = 'data'; // 'data' | 'tasks'
   let waterParams = {
     damPct: 45,
     irrigPct: 30,
@@ -272,7 +288,7 @@ async function initApp() {
   let lastProjectedHotspots = [];
   let sceneApi = null;
 
-  // 1. Live 2D SVG Diagrams & Metrics Binder
+  // 1. Live 2D SVG Diagrams & Telemetry Binder
   const diagrams = createDiagrams2D({
     mountEl: dom.diagram2dMount,
     headerEls: {
@@ -303,7 +319,58 @@ async function initApp() {
     meta,
   });
 
-  // Helper: Hotspot Popover
+  // Helper: Rail Popovers (Kamera / Katmanlar)
+  function closeRailPopovers() {
+    if (dom.popoverCamera) dom.popoverCamera.hidden = true;
+    if (dom.popoverLayers) dom.popoverLayers.hidden = true;
+    dom.btnRailCamera?.setAttribute('aria-expanded', 'false');
+    dom.btnRailLayers?.setAttribute('aria-expanded', 'false');
+  }
+
+  function toggleRailPopover(which) {
+    const isCam = which === 'camera';
+    const targetPop = isCam ? dom.popoverCamera : dom.popoverLayers;
+    const targetBtn = isCam ? dom.btnRailCamera : dom.btnRailLayers;
+    if (!targetPop || !targetBtn) return;
+    const willOpen = targetPop.hidden;
+    closeRailPopovers();
+    if (willOpen) {
+      targetPop.hidden = false;
+      targetBtn.setAttribute('aria-expanded', 'true');
+    }
+  }
+
+  // Helper: Label Text Expansion Toggle (default OFF -> sleek jewel dots!)
+  function setLabelsExpanded(expanded) {
+    showLabelText = Boolean(expanded);
+    dom.appShell?.classList.toggle('labels-expanded', showLabelText);
+    dom.btnToggleLabelText?.setAttribute('aria-pressed', String(showLabelText));
+    renderProjectedHotspots(lastProjectedHotspots);
+  }
+
+  // Helper: Inspector Collapse & Tab Switch
+  function setInspectorOpen(open) {
+    inspectorOpen = Boolean(open);
+    dom.inspectorPanel?.classList.toggle('is-collapsed', !inspectorOpen);
+    dom.btnToggleInspector?.setAttribute('aria-expanded', String(inspectorOpen));
+    requestAnimationFrame(() => renderProjectedHotspots(lastProjectedHotspots));
+  }
+
+  function setInspectorTab(tab) {
+    const next = tab === 'tasks' ? 'tasks' : 'data';
+    inspectorTab = next;
+    const isTasks = next === 'tasks';
+    dom.tabInspectorData?.setAttribute('aria-selected', String(!isTasks));
+    dom.tabInspectorTasks?.setAttribute('aria-selected', String(isTasks));
+    dom.btnTopTasks?.setAttribute('aria-pressed', String(isTasks));
+    if (dom.paneInspectorData) dom.paneInspectorData.hidden = isTasks;
+    if (dom.paneInspectorTasks) dom.paneInspectorTasks.hidden = !isTasks;
+
+    if (isTasks && !inspectorOpen) setInspectorOpen(true);
+    progression.setStudyMode(isTasks ? 'task' : 'explore');
+  }
+
+  // Helper: Hotspot Info Popover
   function closeHotspotPopover() {
     openHotspotId = null;
     if (dom.hotspotPopover) dom.hotspotPopover.hidden = true;
@@ -330,7 +397,7 @@ async function initApp() {
     announce(`${info.label} bilgi kartı açıldı.`);
   }
 
-  // Helper: Render Camera Preset Buttons for Active Mode
+  // Helper: Render Camera Preset Buttons inside On-Demand Popover
   function renderCameraButtons() {
     if (!dom.cameraButtonsMount) return;
     const list = CAMERA_PRESETS[activeMode] || CAMERA_PRESETS.mavi_vatan;
@@ -348,7 +415,6 @@ async function initApp() {
         >${c.label}</button>`
       )
       .join('');
-    setupRovingToolbar(dom.cameraToolbar);
   }
 
   function setCameraPreset(presetId, opts = { durationMs: 650 }) {
@@ -361,14 +427,7 @@ async function initApp() {
     sceneApi?.setCameraPreset?.(target, opts);
   }
 
-  function syncScenarioTabs(num) {
-    activeScenario = num;
-    dom.scenarioBtns.forEach((btn) => {
-      btn.setAttribute('aria-pressed', String(Number(btn.dataset.scenario) === num));
-    });
-  }
-
-  function applyMaritimeNm(nm, { silent = false } = {}) {
+  function applyMaritimeNm(nm) {
     const val = Math.max(3, Math.min(12, Math.round(Number(nm) || 6)));
     territorialNm = val;
     if (dom.sliderNm) {
@@ -376,7 +435,7 @@ async function initApp() {
       dom.sliderNm.setAttribute('aria-valuetext', `${val} Deniz Mili`);
       syncRangeVisual(dom.sliderNm);
     }
-    if (dom.valNm) dom.valNm.textContent = `${val} Deniz Mili`;
+    if (dom.valNm) dom.valNm.textContent = `${val} Mil`;
     dom.nmPresetBtns.forEach((btn) => {
       btn.setAttribute('aria-pressed', String(Number(btn.dataset.nm) === val));
     });
@@ -386,12 +445,20 @@ async function initApp() {
     diagrams.updateMaritime(metrics);
     progression.updateMaritime(val);
 
-    if (!silent && activeMode === 'mavi_vatan') {
-      syncScenarioTabs(val >= 12 ? 2 : 1);
+    // Sync live corridor chip right inside bottom capsule
+    const pct = Math.round(
+      Number(metrics?.semi_enclosed_high_seas_pct ?? metrics?.highSeasPct ?? Math.max(22, 91.8 - val * 5.28))
+    );
+    if (dom.capCorridorChip) {
+      const strong = dom.capCorridorChip.querySelector('strong');
+      if (strong) {
+        strong.textContent = `%${pct}`;
+        strong.style.color = pct < 35 ? '#9f2f2d' : pct < 50 ? '#8f5c00' : '#0b6e75';
+      }
     }
   }
 
-  function applyWaterParams(partial, { silent = false } = {}) {
+  function applyWaterParams(partial) {
     waterParams = { ...waterParams, ...partial };
     waterParams.damPct = Math.max(10, Math.min(80, Math.round(Number(waterParams.damPct))));
     waterParams.irrigPct = Math.max(5, Math.min(60, Math.round(Number(waterParams.irrigPct))));
@@ -432,10 +499,6 @@ async function initApp() {
     if (bal) {
       diagrams.updateBasin(bal);
       progression.updateBasinBalance(bal);
-      if (!silent && activeMode === 'sinirasan') {
-        const pol = Number(bal.political_score ?? bal.politicalScore ?? 60);
-        syncScenarioTabs(pol < 45 ? 3 : 4);
-      }
     }
   }
 
@@ -448,22 +511,17 @@ async function initApp() {
     dom.appShell?.setAttribute('data-scene-mode', mode);
     dom.btnSceneMaritime?.setAttribute('aria-pressed', String(isMV));
     dom.btnSceneBasin?.setAttribute('aria-pressed', String(!isMV));
-    if (dom.activeModeSubtitle) {
-      dom.activeModeSubtitle.textContent = isMV
-        ? 'COĞ.11.3.2 · Mod 1: Deniz Yetki Alanları'
-        : 'COĞ.11.3.2 · Mod 2: Sınıraşan Sular & KKTC';
-    }
-    if (dom.readoutMode) {
-      dom.readoutMode.textContent = isMV ? 'Mavi Vatan' : 'Sınıraşan Sular';
-    }
 
-    if (dom.controlsMaritime) dom.controlsMaritime.hidden = !isMV;
-    if (dom.controlsBasin) dom.controlsBasin.hidden = isMV;
+    if (dom.capsuleMaritime) dom.capsuleMaritime.hidden = !isMV;
+    if (dom.capsuleBasin) dom.capsuleBasin.hidden = isMV;
+    if (dom.layersMaritime) dom.layersMaritime.hidden = !isMV;
+    if (dom.layersBasin) dom.layersBasin.hidden = isMV;
     if (dom.metricsMaritime) dom.metricsMaritime.hidden = !isMV;
     if (dom.metricsBasin) dom.metricsBasin.hidden = isMV;
 
     if (modeChanged) {
       closeHotspotPopover();
+      closeRailPopovers();
       activeCameraPreset = focusPreset || 'isometric';
     }
     renderCameraButtons();
@@ -479,17 +537,10 @@ async function initApp() {
     progression.setActiveSceneMode(mode);
 
     if (isMV) {
-      if (activeScenario === 3 || activeScenario === 4) {
-        syncScenarioTabs(territorialNm >= 12 ? 2 : 1);
-      }
       const m = sceneApi?.getMaritimeMetrics?.() || sceneApi?.getMaritimeState?.();
       if (m) diagrams.updateMaritime(m);
     } else {
       const b = sceneApi?.getWaterBalance?.() || sceneApi?.getBasinState?.();
-      if (activeScenario === 1 || activeScenario === 2) {
-        const pol = Number(b?.political_score ?? b?.politicalScore ?? 60);
-        syncScenarioTabs(pol < 45 ? 3 : 4);
-      }
       if (b) {
         diagrams.updateBasin(b);
         progression.updateBasinBalance(b);
@@ -502,19 +553,16 @@ async function initApp() {
   function applyScenario(scenarioNum) {
     const n = Number(scenarioNum);
     if (n === 1) {
-      syncScenarioTabs(1);
       setSceneMode('mavi_vatan', { focusPreset: 'isometric' });
-      applyMaritimeNm(6, { silent: true });
+      applyMaritimeNm(6);
       diagrams.selectZone('kara_sulari');
-      announce('Senaryo 1: Mavi Vatan 6 Deniz Mili görünümü.');
+      announce('Senaryo 1: Mavi Vatan 6 Deniz Mili.');
     } else if (n === 2) {
-      syncScenarioTabs(2);
       setSceneMode('mavi_vatan', { focusPreset: 'territorial_top' });
-      applyMaritimeNm(12, { silent: true });
+      applyMaritimeNm(12);
       diagrams.selectZone('meb');
-      announce('Senaryo 2: 12 Deniz Mili ve MEB karşılaştırması.');
+      announce('Senaryo 2: 12 Deniz Mili ve MEB.');
     } else if (n === 3) {
-      syncScenarioTabs(3);
       const p = meta?.basin?.scenarios?.crisis?.params || {
         damPct: 72,
         irrigPct: 48,
@@ -523,10 +571,9 @@ async function initApp() {
         kktcActive: true,
       };
       setSceneMode('sinirasan', { focusPreset: 'border_downstream' });
-      applyWaterParams(p, { silent: true });
-      announce('Senaryo 3: Kurak yıl ve salma sulama kaynaklı havza su krizi.');
+      applyWaterParams(p);
+      announce('Senaryo 3: Havza su krizi.');
     } else if (n === 4) {
-      syncScenarioTabs(4);
       const p = meta?.basin?.scenarios?.sustainable?.params || {
         damPct: 40,
         irrigPct: 28,
@@ -535,20 +582,16 @@ async function initApp() {
         kktcActive: true,
       };
       setSceneMode('sinirasan', { focusPreset: 'kktc_pipeline' });
-      applyWaterParams(p, { silent: true });
-      announce('Senaryo 4: Sürdürülebilir damla sulama ve KKTC Deniz Altı Su Hattı.');
+      applyWaterParams(p);
+      announce('Senaryo 4: Sürdürülebilir damla sulama ve KKTC Su Hattı.');
     }
   }
 
-  function syncStudyModeButtons(mode) {
-    dom.btnModeExplore?.setAttribute('aria-pressed', String(mode === 'explore'));
-    dom.btnModeTask?.setAttribute('aria-pressed', String(mode === 'task'));
-  }
-
-  // 2. COĞ.11.3.2 Guided Progression Controller
+  // 2. COĞ.11.3.2 Guided Progression Controller (inside Inspector Tab 2)
   const progression = createProgressionController({
     mountEl: dom.progressionMount,
     modeBadgeEl: dom.modeProgressBadge,
+    tabBadgeEl: dom.tabProgressBadge,
     bannerEl: dom.taskTargetBanner,
     bannerTextEl: dom.taskTargetText,
     onSetSceneMode: (mode) => setSceneMode(mode),
@@ -558,13 +601,15 @@ async function initApp() {
       isTargetMode = Boolean(active);
       dom.appShell?.classList.toggle('target-mode', isTargetMode);
       sceneApi?.setTargetCursorMode?.(isTargetMode);
-      if (isTargetMode) closeHotspotPopover();
+      if (isTargetMode) {
+        closeHotspotPopover();
+        closeRailPopovers();
+      }
       renderProjectedHotspots(lastProjectedHotspots);
     },
     onSetupMission2: () => {
       setSceneMode('mavi_vatan', { focusPreset: 'territorial_top' });
-      applyMaritimeNm(6, { silent: true });
-      syncScenarioTabs(1);
+      applyMaritimeNm(6);
     },
     onSetupMission4Drought: () => {
       const crisis = meta?.basin?.scenarios?.crisis?.params || {
@@ -575,8 +620,11 @@ async function initApp() {
         kktcActive: true,
       };
       setSceneMode('sinirasan', { focusPreset: 'isometric' });
-      applyWaterParams(crisis, { silent: true });
-      syncScenarioTabs(3);
+      applyWaterParams(crisis);
+      if (dom.basinSlidersRow) {
+        dom.basinSlidersRow.hidden = false;
+        dom.btnToggleBasinSliders?.setAttribute('aria-expanded', 'true');
+      }
     },
     onApplyBalancedPlan: () => {
       const target = meta?.basin?.scenarios?.droughtSustainable?.params || {
@@ -587,18 +635,16 @@ async function initApp() {
         kktcActive: true,
       };
       setSceneMode('sinirasan');
-      applyWaterParams(target, { silent: true });
-      syncScenarioTabs(4);
+      applyWaterParams(target);
       announce('Kurak yıl dengeli su yönetimi planı (Damla Sulama) uygulandı.');
     },
     onAnnounce: announce,
     onSwitchStudyMode: (nextMode) => {
-      syncStudyModeButtons(nextMode);
-      progression.setStudyMode(nextMode);
+      setInspectorTab(nextMode === 'task' ? 'tasks' : 'data');
     },
   });
 
-  // 3. Projected 3D Hotspot Pill Renderer with 4-Iteration Overlap Repulsion
+  // 3. Minimalist Jewel-Dot 3D Hotspot Renderer
   function getOrCreateHotspotPin(item) {
     let btn = hotspotPinMap.get(item.id);
     if (!btn) {
@@ -606,12 +652,21 @@ async function initApp() {
       btn.type = 'button';
       btn.className = 'hotspot-pin';
       btn.dataset.hotspotId = item.id;
-      const dot = document.createElement('span');
-      dot.className = 'pin-dot';
-      dot.setAttribute('aria-hidden', 'true');
+      btn.setAttribute('aria-label', item.label || item.id);
+      btn.style.setProperty('--pin-color', PIN_COLORS[item.id] || '#0b6e75');
+
+      const jewel = document.createElement('span');
+      jewel.className = 'pin-jewel';
+      jewel.setAttribute('aria-hidden', 'true');
+      const core = document.createElement('span');
+      core.className = 'pin-core';
+      jewel.appendChild(core);
+
       const lbl = document.createElement('span');
-      lbl.textContent = item.label;
-      btn.append(dot, lbl);
+      lbl.className = 'pin-label';
+      lbl.textContent = item.label || item.id;
+
+      btn.append(jewel, lbl);
       btn.addEventListener('click', (event) => {
         event.stopPropagation();
         openHotspotPopover(item.id);
@@ -619,8 +674,11 @@ async function initApp() {
       dom.hotspotLayer.appendChild(btn);
       hotspotPinMap.set(item.id, btn);
     } else {
-      const span = btn.querySelector('span:last-child');
-      if (span && span.textContent !== item.label) span.textContent = item.label;
+      const lbl = btn.querySelector('.pin-label');
+      if (lbl && item.label && lbl.textContent !== item.label) {
+        lbl.textContent = item.label;
+        btn.setAttribute('aria-label', item.label);
+      }
     }
     return btn;
   }
@@ -629,15 +687,13 @@ async function initApp() {
     if (!dom.hotspotLayer || !Array.isArray(items)) return;
     lastProjectedHotspots = items;
 
-    const showLabels = Boolean(layerState.labels) && !isTargetMode;
+    const showDots = Boolean(layerState.labels) && !isTargetMode;
     const rect = dom.viewportStage.getBoundingClientRect();
-    const leftCollapsed = dom.leftRail?.classList.contains('is-collapsed');
-    const rightCollapsed = dom.rightPanel?.classList.contains('is-collapsed');
 
-    const padLeft = rect.width < 820 ? 18 : leftCollapsed ? 52 : 210;
-    const padRight = rect.width < 820 ? 18 : rightCollapsed ? 52 : 344;
-    const padTop = 64;
-    const padBottom = 86;
+    const padLeft = 58;
+    const padRight = inspectorOpen ? 302 : 24;
+    const padTop = 58;
+    const padBottom = activeMode === 'sinirasan' ? 98 : 66;
 
     const seenIds = new Set();
     const visiblePins = [];
@@ -653,50 +709,50 @@ async function initApp() {
       const xRaw = Number(item.x ?? item.screenX);
       const yRaw = Number(item.y ?? item.screenY);
       const isVisible =
-        showLabels &&
+        showDots &&
         inActiveMode &&
         !isKktcHidden &&
         Boolean(item.visible) &&
         Number.isFinite(xRaw) &&
         Number.isFinite(yRaw) &&
-        xRaw >= padLeft - 40 &&
-        xRaw <= rect.width - padRight + 40 &&
-        yRaw >= padTop - 24 &&
-        yRaw <= rect.height - padBottom + 24;
+        xRaw >= padLeft - 20 &&
+        xRaw <= rect.width - padRight + 20 &&
+        yRaw >= padTop - 16 &&
+        yRaw <= rect.height - padBottom + 16;
 
       if (!isVisible) {
         pinEl.classList.add('is-hidden');
         continue;
       }
 
-      const estW = Math.min(200, Math.max(92, (item.label?.length || 12) * 6.5 + 24));
+      const estW = showLabelText ? Math.min(188, Math.max(92, (item.label?.length || 12) * 6.2 + 20)) : 28;
+      const estH = showLabelText ? 34 : 28;
       visiblePins.push({
         id: item.id,
         el: pinEl,
-        x: Math.max(padLeft + estW * 0.5, Math.min(rect.width - padRight - estW * 0.5, xRaw)),
-        y: Math.max(padTop, Math.min(rect.height - padBottom, yRaw - 12)),
+        x: Math.max(padLeft + 14, Math.min(rect.width - padRight - 14, xRaw)),
+        y: Math.max(padTop + 14, Math.min(rect.height - padBottom - 14, yRaw)),
         w: estW,
-        h: 25,
+        h: estH,
       });
     }
 
-    // Hide any stale pins from other modes
     hotspotPinMap.forEach((pinEl, id) => {
       if (!seenIds.has(id)) pinEl.classList.add('is-hidden');
     });
 
-    // 4-iteration screen-space overlap repulsion pass
+    // 4-iteration overlap repulsion (tight for jewel dots, full box when labels expanded)
     for (let iter = 0; iter < 4; iter += 1) {
       for (let i = 0; i < visiblePins.length; i += 1) {
         for (let j = i + 1; j < visiblePins.length; j += 1) {
           const a = visiblePins[i];
           const b = visiblePins[j];
-          const minDx = (a.w + b.w) * 0.5 + 6;
-          const minDy = (a.h + b.h) * 0.5 + 5;
+          const minDx = (a.w + b.w) * 0.5 + 4;
+          const minDy = (a.h + b.h) * 0.5 + 4;
           const dx = b.x - a.x;
           const dy = b.y - a.y;
           if (Math.abs(dx) < minDx && Math.abs(dy) < minDy) {
-            const pushY = (minDy - Math.abs(dy)) * 0.55;
+            const pushY = (minDy - Math.abs(dy)) * 0.52;
             if (dy >= 0) {
               a.y -= pushY;
               b.y += pushY;
@@ -704,8 +760,8 @@ async function initApp() {
               a.y += pushY;
               b.y -= pushY;
             }
-            a.y = Math.max(padTop, Math.min(rect.height - padBottom, a.y));
-            b.y = Math.max(padTop, Math.min(rect.height - padBottom, b.y));
+            a.y = Math.max(padTop + 14, Math.min(rect.height - padBottom - 14, a.y));
+            b.y = Math.max(padTop + 14, Math.min(rect.height - padBottom - 14, b.y));
           }
         }
       }
@@ -713,7 +769,7 @@ async function initApp() {
 
     for (const p of visiblePins) {
       p.el.classList.remove('is-hidden');
-      p.el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -100%)`;
+      p.el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
     }
   }
 
@@ -739,20 +795,19 @@ async function initApp() {
       dom.loadingOverlay.hidden = true;
     }
     if (dom.errorOverlay) dom.errorOverlay.hidden = false;
-    if (dom.errorMessage) {
-      dom.errorMessage.textContent = `WebGL 3B motoru başlatılamadı: ${err?.message || err}`;
-    }
+    if (dom.errorMessage) dom.errorMessage.textContent = `WebGL 3B motoru başlatılamadı: ${err?.message || err}`;
     return;
   }
 
   // Initialize controls and sync initial state
   [dom.sliderNm, dom.sliderDam, dom.sliderIrrig, dom.sliderClimate].forEach(syncRangeVisual);
+  setupRovingToolbar(dom.iconRailToolbar);
   renderCameraButtons();
   sceneApi.setLayerVisibility?.(layerState);
-  applyMaritimeNm(6, { silent: true });
-  applyWaterParams(waterParams, { silent: true });
+  applyMaritimeNm(6);
+  applyWaterParams(waterParams);
+  setLabelsExpanded(false);
   setSceneMode('mavi_vatan', { focusPreset: 'isometric', durationMs: 0 });
-  syncScenarioTabs(1);
 
   setLoadingProgress(100, 'Hazır');
   requestAnimationFrame(() => {
@@ -769,35 +824,29 @@ async function initApp() {
   // Dual Scene Mode Switcher
   dom.btnSceneMaritime?.addEventListener('click', () => {
     setSceneMode('mavi_vatan');
-    syncScenarioTabs(territorialNm >= 12 ? 2 : 1);
     announce('Mod 1: Mavi Vatan Deniz Yetki Alanları sahnesine geçildi.');
   });
   dom.btnSceneBasin?.addEventListener('click', () => {
     setSceneMode('sinirasan');
-    const bal = sceneApi?.getWaterBalance?.() || sceneApi?.getBasinState?.();
-    const pol = Number(bal?.political_score ?? bal?.politicalScore ?? 60);
-    syncScenarioTabs(pol < 45 ? 3 : 4);
     announce('Mod 2: Sınıraşan Sular ve KKTC Su Hattı sahnesine geçildi.');
   });
 
-  // Study Mode Switcher (Keşif / Görev)
-  dom.btnModeExplore?.addEventListener('click', () => {
-    syncStudyModeButtons('explore');
-    progression.setStudyMode('explore');
-    announce('Keşif modu etkinleştirildi.');
+  // Top-right Görevler & Veri buttons + Single Inspector Tabs
+  dom.btnTopTasks?.addEventListener('click', () => {
+    if (inspectorOpen && inspectorTab === 'tasks') {
+      setInspectorTab('data');
+    } else {
+      setInspectorTab('tasks');
+    }
   });
-  dom.btnModeTask?.addEventListener('click', () => {
-    syncStudyModeButtons('task');
-    progression.setStudyMode('task');
-    announce('COĞ.11.3.2 Görev modu başlatıldı.');
-  });
+  dom.btnToggleInspector?.addEventListener('click', () => setInspectorOpen(!inspectorOpen));
+  dom.btnCollapseInspector?.addEventListener('click', () => setInspectorOpen(false));
+  dom.tabInspectorData?.addEventListener('click', () => setInspectorTab('data'));
+  dom.tabInspectorTasks?.addEventListener('click', () => setInspectorTab('tasks'));
 
-  // Camera Presets & Reset
-  dom.cameraButtonsMount?.addEventListener('click', (event) => {
-    const btn = event.target.closest('button[data-camera]');
-    if (!btn) return;
-    setCameraPreset(btn.dataset.camera, { durationMs: 650 });
-  });
+  // Top-left Icon Rail Buttons & On-Demand Popovers
+  dom.btnRailCamera?.addEventListener('click', () => toggleRailPopover('camera'));
+  dom.btnRailLayers?.addEventListener('click', () => toggleRailPopover('layers'));
   dom.btnResetCamera?.addEventListener('click', () => {
     activeCameraPreset = 'isometric';
     dom.cameraButtonsMount?.querySelectorAll('.tool-btn').forEach((btn) => {
@@ -805,11 +854,40 @@ async function initApp() {
     });
     sceneApi?.resetCamera?.({ durationMs: 600 });
   });
-
-  // Mode 1: Territorial Sea NM Slider + Quick Chips
-  dom.sliderNm?.addEventListener('input', (event) => {
-    applyMaritimeNm(event.target.value);
+  dom.btnToggleLabelText?.addEventListener('click', () => {
+    setLabelsExpanded(!showLabelText);
+    announce(showLabelText ? '3B etiket isimleri gösteriliyor.' : '3B etiket isimleri gizlendi (yalnızca noktalar).');
   });
+
+  dom.iconRailWrap?.querySelectorAll('[data-close-rail-popover]').forEach((btn) => {
+    btn.addEventListener('click', closeRailPopovers);
+  });
+
+  // Camera Presets inside Popover
+  dom.cameraButtonsMount?.addEventListener('click', (event) => {
+    const btn = event.target.closest('button[data-camera]');
+    if (!btn) return;
+    setCameraPreset(btn.dataset.camera, { durationMs: 650 });
+    closeRailPopovers();
+  });
+
+  // Layer Visibility Pills inside Popover
+  dom.layerBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.layer;
+      if (!key) return;
+      const nextVal = !layerState[key];
+      layerState[key] = nextVal;
+      dom.layerBtns.forEach((other) => {
+        if (other.dataset.layer === key) other.setAttribute('aria-pressed', String(nextVal));
+      });
+      sceneApi?.setLayerVisibility?.({ [key]: nextVal });
+      if (key === 'labels') renderProjectedHotspots(lastProjectedHotspots);
+    });
+  });
+
+  // Mode 1 Bottom Capsule: Territorial Sea NM Slider + Quick Chips
+  dom.sliderNm?.addEventListener('input', (event) => applyMaritimeNm(event.target.value));
   dom.nmPresetBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       applyMaritimeNm(Number(btn.dataset.nm));
@@ -817,7 +895,7 @@ async function initApp() {
     });
   });
 
-  // Mode 2: Scenario Quick Presets + Water Sliders + Irrigation + KKTC
+  // Mode 2 Bottom Capsule: Crisis/Sustain + Salma/Damla + KKTC + Compact Sliders
   dom.btnScenCrisis?.addEventListener('click', () => {
     const p = meta?.basin?.scenarios?.crisis?.params || {
       damPct: 72,
@@ -827,7 +905,6 @@ async function initApp() {
       kktcActive: true,
     };
     applyWaterParams(p);
-    syncScenarioTabs(3);
     announce('Su Krizi senaryosu yüklendi.');
   });
   dom.btnScenSustain?.addEventListener('click', () => {
@@ -839,62 +916,25 @@ async function initApp() {
       kktcActive: true,
     };
     applyWaterParams(p);
-    syncScenarioTabs(4);
     announce('Sürdürülebilir su yönetimi senaryosu yüklendi.');
+  });
+
+  dom.btnIrrigSalma?.addEventListener('click', () => applyWaterParams({ dripMode: false }));
+  dom.btnIrrigDamla?.addEventListener('click', () => applyWaterParams({ dripMode: true }));
+  dom.btnKktcToggle?.addEventListener('click', () => applyWaterParams({ kktcActive: !waterParams.kktcActive }));
+
+  dom.btnToggleBasinSliders?.addEventListener('click', () => {
+    if (!dom.basinSlidersRow) return;
+    const nextHidden = !dom.basinSlidersRow.hidden;
+    dom.basinSlidersRow.hidden = nextHidden;
+    dom.btnToggleBasinSliders.setAttribute('aria-expanded', String(!nextHidden));
   });
 
   dom.sliderDam?.addEventListener('input', (e) => applyWaterParams({ damPct: Number(e.target.value) }));
   dom.sliderIrrig?.addEventListener('input', (e) => applyWaterParams({ irrigPct: Number(e.target.value) }));
   dom.sliderClimate?.addEventListener('input', (e) => applyWaterParams({ climatePct: Number(e.target.value) }));
 
-  dom.btnIrrigSalma?.addEventListener('click', () => {
-    applyWaterParams({ dripMode: false });
-    announce('Salma sulama seçildi (%45 su kaybı).');
-  });
-  dom.btnIrrigDamla?.addEventListener('click', () => {
-    applyWaterParams({ dripMode: true });
-    announce('Damla sulama seçildi (%10 su kaybı).');
-  });
-  dom.btnKktcToggle?.addEventListener('click', () => {
-    applyWaterParams({ kktcActive: !waterParams.kktcActive });
-    announce(waterParams.kktcActive ? 'KKTC Deniz Altı Su Hattı açıldı.' : 'KKTC Deniz Altı Su Hattı kapatıldı.');
-  });
-
-  // Layer Visibility Pills (shared `labels` stays synced across both rails)
-  dom.layerBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const key = btn.dataset.layer;
-      if (!key) return;
-      const nextVal = !layerState[key];
-      layerState[key] = nextVal;
-      dom.layerBtns.forEach((other) => {
-        if (other.dataset.layer === key) other.setAttribute('aria-pressed', String(nextVal));
-      });
-      sceneApi?.setLayerVisibility?.({ [key]: nextVal });
-      if (key === 'labels') {
-        renderProjectedHotspots(lastProjectedHotspots);
-      }
-    });
-  });
-
-  // Bottom 4-Scenario Dock
-  dom.scenarioBtns.forEach((btn) => {
-    btn.addEventListener('click', () => applyScenario(Number(btn.dataset.scenario)));
-  });
-
-  // Collapsible Left Rail & Right Panel
-  dom.btnToggleLeftRail?.addEventListener('click', () => {
-    const collapsed = dom.leftRail.classList.toggle('is-collapsed');
-    dom.btnToggleLeftRail.setAttribute('aria-expanded', String(!collapsed));
-    requestAnimationFrame(() => renderProjectedHotspots(lastProjectedHotspots));
-  });
-  dom.btnToggleRightPanel?.addEventListener('click', () => {
-    const collapsed = dom.rightPanel.classList.toggle('is-collapsed');
-    dom.btnToggleRightPanel.setAttribute('aria-expanded', String(!collapsed));
-    requestAnimationFrame(() => renderProjectedHotspots(lastProjectedHotspots));
-  });
-
-  // Hotspot Popover & Shortcuts Popover
+  // Hotspot Popover, Task Banner & Shortcuts Popover
   dom.btnCloseHotspot?.addEventListener('click', closeHotspotPopover);
   dom.btnHotspotFocus?.addEventListener('click', () => {
     if (!openHotspotId) return;
@@ -915,12 +955,17 @@ async function initApp() {
     dom.shortcutsPopover.hidden = !open;
     dom.btnShortcuts.setAttribute('aria-expanded', String(open));
   };
-  dom.btnShortcuts?.addEventListener('click', () => {
-    setShortcutsOpen(dom.shortcutsPopover.hidden);
-  });
+  dom.btnShortcuts?.addEventListener('click', () => setShortcutsOpen(dom.shortcutsPopover.hidden));
   dom.btnCloseShortcuts?.addEventListener('click', () => setShortcutsOpen(false));
 
-  // 3D Canvas Click Picking (ignoring camera orbit drags > 6px) + Throttled Hover Readout
+  // Click outside closes rail popovers cleanly
+  document.addEventListener('pointerdown', (event) => {
+    if (dom.iconRailWrap && !dom.iconRailWrap.contains(event.target)) {
+      closeRailPopovers();
+    }
+  });
+
+  // 3D Canvas Click Picking (ignoring camera orbit drags > 6px) + Subtle Hover Elevation Readout
   let downPos = null;
   dom.webglContainer.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
@@ -953,39 +998,33 @@ async function initApp() {
   let lastHoverTs = 0;
   dom.webglContainer.addEventListener('pointermove', (event) => {
     const now = performance.now();
-    if (now - lastHoverTs < 65) return;
+    if (now - lastHoverTs < 70) return;
     lastHoverTs = now;
-    if (event.buttons !== 0) return;
+    if (event.buttons !== 0 || activeMode !== 'mavi_vatan') return;
 
     const pick = sceneApi?.pickAtClientPoint?.(event.clientX, event.clientY);
     if (pick?.hit && (Number.isFinite(pick.elevationM) || Number.isFinite(pick.depthM))) {
       const elev = Number.isFinite(pick.elevationM) ? pick.elevationM : -Number(pick.depthM);
-      if (dom.cursorSep) dom.cursorSep.hidden = false;
       if (dom.cursorElevWrap) dom.cursorElevWrap.hidden = false;
-      if (dom.cursorElevLabel) {
-        dom.cursorElevLabel.textContent = elev < 0 ? 'Derinlik' : 'Yükselti';
-      }
-      if (dom.cursorElevVal) {
-        dom.cursorElevVal.textContent = `${elev >= 0 ? '+' : ''}${Math.round(elev)} m`;
-      }
-    } else {
-      if (dom.cursorSep) dom.cursorSep.hidden = true;
-      if (dom.cursorElevWrap) dom.cursorElevWrap.hidden = true;
+      if (dom.cursorElevLabel) dom.cursorElevLabel.textContent = elev < 0 ? 'Derinlik' : 'Yükselti';
+      if (dom.cursorElevVal) dom.cursorElevVal.textContent = `${elev >= 0 ? '+' : ''}${Math.round(elev)} m`;
+    } else if (dom.cursorElevWrap) {
+      dom.cursorElevWrap.hidden = true;
     }
   });
 
   dom.webglContainer.addEventListener('pointerleave', () => {
-    if (dom.cursorSep) dom.cursorSep.hidden = true;
     if (dom.cursorElevWrap) dom.cursorElevWrap.hidden = true;
   });
 
-  // Global Keyboard Shortcuts (1-4, M, R, ?, Esc)
+  // Global Keyboard Shortcuts (1-4, M, R, L, ?, Esc)
   window.addEventListener('keydown', (event) => {
     const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
     if (event.key === 'Escape') {
       closeHotspotPopover();
+      closeRailPopovers();
       setShortcutsOpen(false);
     } else if (event.key >= '1' && event.key <= '4') {
       applyScenario(Number(event.key));
@@ -993,6 +1032,8 @@ async function initApp() {
       setSceneMode(activeMode === 'mavi_vatan' ? 'sinirasan' : 'mavi_vatan');
     } else if (event.key === 'r' || event.key === 'R') {
       sceneApi?.resetCamera?.({ durationMs: 600 });
+    } else if (event.key === 'l' || event.key === 'L') {
+      setLabelsExpanded(!showLabelText);
     } else if (event.key === '?') {
       setShortcutsOpen(dom.shortcutsPopover?.hidden ?? false);
     }
@@ -1003,8 +1044,8 @@ async function initApp() {
     renderProjectedHotspots(lastProjectedHotspots);
   });
 
-  // Expose diagnostic & E2E handle
-  window.__MAVI_VATAN_APP__ = {
+  // Expose diagnostic & E2E handle (both names preserved cleanly)
+  const appHandle = {
     meta,
     sceneApi,
     diagrams,
@@ -1014,13 +1055,18 @@ async function initApp() {
     applyMaritimeNm,
     applyWaterParams,
     setCameraPreset,
+    setLabelsExpanded,
+    setInspectorOpen,
+    setInspectorTab,
     openHotspotPopover,
     closeHotspotPopover,
     getState: () => ({
       activeMode,
-      activeScenario,
       activeCameraPreset,
       territorialNm,
+      showLabelText,
+      inspectorOpen,
+      inspectorTab,
       waterParams: { ...waterParams },
       layerState: { ...layerState },
       selectedZone: diagrams.getSelectedZone(),
@@ -1028,6 +1074,8 @@ async function initApp() {
       completion: progression.getCompletion(),
     }),
   };
+  window.__MAVI_VATAN_APP__ = appHandle;
+  window.__MV_APP__ = appHandle;
 }
 
 initApp();
