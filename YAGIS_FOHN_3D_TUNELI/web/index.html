@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="COĞ.9.3.2 — Yamaç, Cephe, Yükselim (Kırkikindi) Yağışı ve Föhn Rüzgârı 3B Etkileşimli Rüzgâr Tüneli: canlı dağ yüksekliği ve kar erimesi, sürüklenebilir 3B sıcaklık-nem probu, adyabatik profil ve 4 aşamalı görev sistemi."
+    />
+    <title>Yağış Türleri ve Föhn Rüzgârı 3B Tüneli — COĞ.9.3.2</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23235d8a'/%3E%3Cpath d='M5 24 L14 11 L20 18 L24 14 L28 24 Z' fill='%23ffffff' opacity='.92'/%3E%3Cpath d='M8 10a4 4 0 0 1 7.6-1.2A3.2 3.2 0 0 1 18 14H8.5A2.5 2.5 0 0 1 8 10Z' fill='%23bae6fd'/%3E%3Cpath d='M20 12l4.5 4' stroke='%23f97316' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <a href="#viewport-stage" class="skip-link visually-hidden">3B rüzgâr tüneli sahnesine geç</a>
+
+    <div class="app-shell" id="app-shell" data-scene-mode="orografik">
+      <!-- Full-bleed 3D Viewport Stage -->
+      <main id="viewport-stage" class="viewport-stage" tabindex="-1" aria-label="3B Yağış Türleri ve Föhn Rüzgârı Tüneli">
+        <div id="webgl-container" class="webgl-container"></div>
+
+        <!-- Loading Overlay -->
+        <div id="loading-overlay" class="loading-overlay" role="status" aria-live="polite">
+          <div class="loading-card">
+            <span class="loading-eyebrow">COĞ.9.3.2 · 3B RÜZGÂR TÜNELİ</span>
+            <h2 class="loading-title">Yağış Rejimleri ve Föhn Tüneli Hazırlanıyor</h2>
+            <div class="loading-bar-track" aria-hidden="true">
+              <div class="loading-bar-fill" id="loading-bar-fill"></div>
+            </div>
+            <p class="loading-status" id="loading-status">Arazi ve atmosferik termodinamik verileri yükleniyor…</p>
+          </div>
+        </div>
+
+        <!-- Error Overlay -->
+        <div id="error-overlay" class="error-overlay" hidden role="alert">
+          <div class="error-card">
+            <h2>3B Tünel Başlatılamadı</h2>
+            <p id="error-message">Veri dosyaları veya WebGL motoru yüklenirken bir hata oluştu.</p>
+            <button type="button" class="btn-primary" id="btn-retry-load">Yeniden Dene</button>
+          </div>
+        </div>
+
+        <!-- Minimalist 14px Jewel-Dot 3D Hotspot Layer (labels hidden by default; hover shows title, click opens card) -->
+        <div id="hotspot-layer" class="hotspot-layer" aria-label="3B Etkileşimli Noktalar"></div>
+
+        <!-- Live 2D-Projected Floating 3D Atmospheric Sensor Probe Pill -->
+        <div id="probe-floating-pill" class="probe-floating-pill" hidden aria-hidden="true">
+          <span class="probe-pill-dot"></span>
+          <span id="probe-pill-text">1420 m · 6,4 °C · %100</span>
+        </div>
+
+        <!-- Active 3D Click Task Banner -->
+        <div id="task-target-banner" class="task-target-banner" hidden role="status" aria-live="polite">
+          <span class="target-pulse-dot" aria-hidden="true"></span>
+          <span class="target-banner-text" id="task-target-text">3B sahnede hedef bölgeye tıklayın</span>
+          <button type="button" class="target-focus-btn" id="btn-banner-focus">Hedefe Odakla</button>
+        </div>
+
+        <!-- Compact Editorial Hotspot Info Popover -->
+        <aside
+          id="hotspot-popover"
+          class="hud-surface hotspot-popover"
+          hidden
+          aria-labelledby="hotspot-pop-title"
+        >
+          <div class="hotspot-pop-header">
+            <span class="micro-tag" id="hotspot-pop-tag">Yamaç &amp; Föhn</span>
+            <button
+              type="button"
+              class="icon-close-btn"
+              id="btn-close-hotspot"
+              aria-label="Bilgi kartını kapat"
+              title="Kapat (Esc)"
+            >
+              <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                <path d="M5 5l10 10M15 5L5 15" />
+              </svg>
+            </button>
+          </div>
+          <h3 id="hotspot-pop-title" class="hotspot-pop-title">Özellik</h3>
+          <p id="hotspot-pop-desc" class="hotspot-pop-desc"></p>
+          <div class="hotspot-pop-linkbox">
+            <span class="micro-label">COĞ.9.3.2 Fiziksel &amp; Coğrafi Not</span>
+            <p id="hotspot-pop-note"></p>
+          </div>
+          <div class="hotspot-pop-actions">
+            <button type="button" class="btn-subtle" id="btn-hotspot-focus">
+              <svg aria-hidden="true" viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="10" cy="10" r="3.5" />
+                <path d="M10 2.5v2.5M10 15v2.5M2.5 10H5M15 10h2.5" />
+              </svg>
+              Kamerayı Odakla
+            </button>
+          </div>
+        </aside>
+      </main>
+
+      <!-- Slim 42px Top Floating Bar (Title | 3-Regime Switcher | Görevler + Veri + ?) -->
+      <header class="top-bar">
+        <div class="hud-surface brand-pill">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2.5 15.5 8 7.5l3.8 4.8 2.4-3 3.3 6.2Z" />
+              <path d="M4.2 6.2a2.6 2.6 0 0 1 4.9-.8 2.1 2.1 0 0 1 1.7 3.3H4.6a1.7 1.7 0 0 1-.4-2.5Z" opacity="0.85" />
+            </svg>
+          </span>
+          <h1 class="brand-title">Yağış Türleri &amp; Föhn</h1>
+          <span class="brand-code">COĞ.9.3.2</span>
+        </div>
+
+        <nav class="hud-surface scene-switch-group" aria-label="Yağış Rejimi">
+          <button
+            type="button"
+            class="scene-tab"
+            id="btn-mode-orografik"
+            aria-pressed="true"
+            data-mode="orografik"
+          >
+            1. Yamaç &amp; Föhn
+          </button>
+          <button
+            type="button"
+            class="scene-tab"
+            id="btn-mode-cephe"
+            aria-pressed="false"
+            data-mode="cephe"
+          >
+            2. Cephe
+          </button>
+          <button
+            type="button"
+            class="scene-tab"
+            id="btn-mode-yukselim"
+            aria-pressed="false"
+            data-mode="yukselim"
+          >
+            3. Yükselim
+          </button>
+        </nav>
+
+        <div class="top-right-actions">
+          <button
+            type="button"
+            class="hud-surface top-action-btn"
+            id="btn-top-tasks"
+            aria-pressed="false"
+            title="COĞ.9.3.2 Görev Modunu Aç"
+          >
+            <span>Görevler</span>
+            <span class="mode-badge" id="mode-progress-badge">0/4</span>
+          </button>
+
+          <button
+            type="button"
+            class="hud-surface top-action-btn"
+            id="btn-toggle-inspector"
+            aria-expanded="true"
+            aria-controls="inspector-panel"
+            title="Profil ve prob panelini aç / kapat"
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3.5" width="14" height="13" rx="2" />
+              <path d="M12.2 3.5v13" />
+            </svg>
+            <span>Veri</span>
+          </button>
+
+          <button
+            type="button"
+            class="hud-surface icon-pill-btn"
+            id="btn-shortcuts"
+            aria-label="Klavye kısayolları ve model notu"
+            aria-expanded="false"
+            aria-controls="shortcuts-popover"
+            title="Kısayollar ve Model Notu (?)"
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="10" cy="10" r="7.5" />
+              <path d="M7.9 7.8a2.2 2.2 0 0 1 4.2.7c0 1.4-2.1 1.7-2.1 3" />
+              <circle cx="10" cy="14.2" r="0.7" fill="currentColor" stroke="none" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Shortcuts & Idealized Model Popover -->
+      <aside id="shortcuts-popover" class="hud-surface shortcuts-popover" hidden aria-labelledby="shortcuts-title">
+        <div class="popover-head">
+          <h2 id="shortcuts-title">Kısayollar ve Model Kapsamı</h2>
+          <button type="button" class="icon-close-btn" id="btn-close-shortcuts" aria-label="Kısayol penceresini kapat">
+            <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <path d="M5 5l10 10M15 5L5 15" />
+            </svg>
+          </button>
+        </div>
+        <dl class="shortcut-list">
+          <div class="shortcut-row"><dt><kbd>1</kbd>–<kbd>3</kbd></dt><dd>Yamaç &amp; Föhn / Cephe / Yükselim geçişi</dd></div>
+          <div class="shortcut-row"><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>3B Sıcaklık-Nem Probunu kaydır</dd></div>
+          <div class="shortcut-row"><dt><kbd>R</kbd></dt><dd>Kamerayı 3/4 varsayılan açıya sıfırla</dd></div>
+          <div class="shortcut-row"><dt><kbd>L</kbd></dt><dd>3B etiket isimlerini genişlet / gizle</dd></div>
+          <div class="shortcut-row"><dt>Probu Sürükle</dt><dd>3B sahnede sensörü doğrudan taşıyın</dd></div>
+        </dl>
+        <p class="shortcuts-note">
+          <strong>COĞ.9.3.2 Bilimsel Model Notu:</strong> Kuru adyabatik (−1,0 °C/100 m), yaş adyabatik (−0,5 °C/100 m), Föhn (+1,0 °C/100 m) ve yoğunlaşma seviyesi (LCL) kuralları, temel atmosfer süreçlerini açıkça kavratmak üzere görsel ölçeklendirilmiş idealize bir öğretim tünelidir.
+        </p>
+      </aside>
+
+      <!-- Top-Left Minimal 40px Vertical Icon Rail (Popovers closed by default!) -->
+      <aside class="icon-rail-wrap" id="icon-rail-wrap" aria-label="Sahne Araçları">
+        <div
+          class="hud-surface icon-rail"
+          role="toolbar"
+          aria-orientation="vertical"
+          focusgroup="toolbar wrap block"
+          aria-label="Kamera ve Katman Araçları"
+          aria-controls="webgl-container"
+        >
+          <button
+            type="button"
+            class="rail-icon-btn"
+            id="btn-rail-camera"
+            aria-expanded="false"
+            aria-controls="popover-camera"
+            title="Kamera Açıları"
+            aria-label="Kamera Açıları"
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 6.5h2.4l1.3-2h6.6l1.3 2H17a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 17 16.5H3A1.5 1.5 0 0 1 1.5 15V8A1.5 1.5 0 0 1 3 6.5Z" />
+              <circle cx="10" cy="11.2" r="2.8" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            class="rail-icon-btn"
+            id="btn-rail-layers"
+            aria-expanded="false"
+            aria-controls="popover-layers"
+            title="Katman Görünürlüğü"
+            aria-label="Katman Görünürlüğü"
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10 3.2 2.5 7.2 10 11.2l7.5-4-7.5-4Z" />
+              <path d="M2.5 10.6 10 14.6l7.5-4" />
+              <path d="M2.5 14 10 18l7.5-4" />
+            </svg>
+          </button>
+
+          <span role="separator" aria-orientation="horizontal" class="rail-sep"></span>
+
+          <button
+            type="button"
+            class="rail-icon-btn"
+            id="btn-reset-camera"
+            title="Kamerayı Sıfırla (R)"
+            aria-label="Kamerayı Sıfırla"
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4.2 10a5.8 5.8 0 1 0 1.5-3.9L4.2 7.4" />
+              <path d="M4.2 3.8v3.6h3.6" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            class="rail-icon-btn"
+            id="btn-toggle-label-text"
+            aria-pressed="false"
+            title="Etiket İsimlerini Göster / Gizle (L)"
+            aria-label="Etiket İsimlerini Göster veya Gizle"
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3.5 5.5A1.5 1.5 0 0 1 5 4h5.4l6.1 6.1a1.5 1.5 0 0 1 0 2.1l-4.3 4.3a1.5 1.5 0 0 1-2.1 0L4 10.4A1.5 1.5 0 0 1 3.5 9.3V5.5Z" />
+              <circle cx="7.2" cy="7.5" r="1.1" fill="currentColor" stroke="none" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- On-Demand Popover: Camera Presets -->
+        <div class="hud-surface rail-popover" id="popover-camera" hidden role="region" aria-label="Kamera Açıları">
+          <div class="popover-head">
+            <span class="popover-title">Kamera Açıları</span>
+            <button type="button" class="icon-close-btn" data-close-rail-popover aria-label="Kamera menüsünü kapat">
+              <svg aria-hidden="true" viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                <path d="M5 5l10 10M15 5L5 15" />
+              </svg>
+            </button>
+          </div>
+          <div class="tool-stack" id="camera-buttons-mount"></div>
+        </div>
+
+        <!-- On-Demand Popover: Layer Toggles -->
+        <div class="hud-surface rail-popover" id="popover-layers" hidden role="region" aria-label="Katman Görünürlüğü">
+          <div class="popover-head">
+            <span class="popover-title">Atmosfer Katmanları</span>
+            <button type="button" class="icon-close-btn" data-close-rail-popover aria-label="Katman menüsünü kapat">
+              <svg aria-hidden="true" viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                <path d="M5 5l10 10M15 5L5 15" />
+              </svg>
+            </button>
+          </div>
+          <div class="tool-stack" id="layer-buttons-mount">
+            <button type="button" class="layer-pill" data-layer="clouds" aria-pressed="true">
+              <span class="layer-dot dot-cloud" aria-hidden="true"></span><span>3B Bulut Kütlesi</span>
+            </button>
+            <button type="button" class="layer-pill" data-layer="precipitation" aria-pressed="true">
+              <span class="layer-dot dot-rain" aria-hidden="true"></span><span>Yağmur / Kar Perdesi</span>
+            </button>
+            <button type="button" class="layer-pill" data-layer="airflows" aria-pressed="true">
+              <span class="layer-dot dot-fohn" aria-hidden="true"></span><span>Hava Akış Okları</span>
+            </button>
+            <button type="button" class="layer-pill" data-layer="snowCover" data-only-mode="orografik" aria-pressed="true">
+              <span class="layer-dot dot-snow" aria-hidden="true"></span><span>Yamaç Kar Örtüsü</span>
+            </button>
+            <button type="button" class="layer-pill" data-layer="frontWedge" data-only-mode="cephe" aria-pressed="true" hidden>
+              <span class="layer-dot dot-cold" aria-hidden="true"></span><span>Soğuk Hava Kaması</span>
+            </button>
+            <button type="button" class="layer-pill" data-layer="thermalArrows" data-only-mode="yukselim" aria-pressed="true" hidden>
+              <span class="layer-dot dot-thermal" aria-hidden="true"></span><span>Termik Yükselim</span>
+            </button>
+            <button type="button" class="layer-pill" data-layer="probe" aria-pressed="true">
+              <span class="layer-dot dot-probe" aria-hidden="true"></span><span>3B Sıcaklık-Nem Probu</span>
+            </button>
+            <button type="button" class="layer-pill" data-layer="labels" aria-pressed="true">
+              <span class="layer-dot dot-labels" aria-hidden="true"></span><span>3B Noktalar</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Top-Right SINGLE Collapsible Floating Inspector (Tab 1: Profil & Prob | Tab 2: Görevler) -->
+      <aside class="inspector-panel hud-surface" id="inspector-panel" aria-label="Atmosfer Profili ve Görev Paneli">
+        <div class="inspector-header">
+          <div class="inspector-tabs" role="tablist" aria-label="İnceleme Sekmeleri">
+            <button
+              type="button"
+              class="inspector-tab"
+              id="tab-inspector-data"
+              role="tab"
+              aria-selected="true"
+              aria-controls="pane-inspector-data"
+            >
+              Profil &amp; Prob
+            </button>
+            <button
+              type="button"
+              class="inspector-tab"
+              id="tab-inspector-tasks"
+              role="tab"
+              aria-selected="false"
+              aria-controls="pane-inspector-tasks"
+            >
+              Görevler
+              <span class="tab-count" id="tab-progress-badge">0/4</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            class="icon-close-btn"
+            id="btn-collapse-inspector"
+            aria-label="Paneli gizle"
+            title="Paneli gizle"
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <path d="M5 5l10 10M15 5L5 15" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- TAB 1: Live 2D SVG Atmospheric Profile + 3-Metric Strip + Live 3D Probe Telemetry -->
+        <div class="inspector-body" id="pane-inspector-data" role="tabpanel" aria-labelledby="tab-inspector-data">
+          <div class="diag-subhead">
+            <div class="card-title-group">
+              <span class="diag-badge" id="diag-badge" aria-hidden="true">ADYABATİK</span>
+              <h2 id="diag-heading" class="card-title">Yamaç &amp; Föhn Kesiti</h2>
+            </div>
+            <span class="status-pill status-warn" id="diag-status-pill">ΔT +10,1°C</span>
+          </div>
+
+          <div id="diagram-2d-mount" class="diag-svg-mount"></div>
+
+          <!-- Adaptive 3-Metric Summary Strip -->
+          <div class="metric-strip">
+            <div class="metric-cell">
+              <span class="telemetry-label" id="stat-1-label">LCL Tabanı</span>
+              <span class="telemetry-value" id="stat-1-val">375 m</span>
+            </div>
+            <div class="metric-cell">
+              <span class="telemetry-label" id="stat-2-label">Föhn ΔT</span>
+              <span class="telemetry-value" id="stat-2-val">+10,1 °C</span>
+            </div>
+            <div class="metric-cell">
+              <span class="telemetry-label" id="stat-3-label">Kar Erimesi</span>
+              <span class="telemetry-value" id="stat-3-val">%88</span>
+            </div>
+          </div>
+
+          <!-- Live 3D Sensor Probe Readout Card -->
+          <div class="probe-card" aria-label="Canlı 3B Sensör Probu Okuması">
+            <div class="probe-card-head">
+              <span class="probe-card-title">3B Prob</span>
+              <span class="probe-zone-badge" id="probe-zone-val">Rüzgâr Üstü Bulut</span>
+            </div>
+            <div class="probe-grid">
+              <div class="probe-cell">
+                <span class="probe-k">Yükseklik</span>
+                <strong class="probe-v" id="probe-alt-val">1120 m</strong>
+              </div>
+              <div class="probe-cell">
+                <span class="probe-k">Sıcaklık</span>
+                <strong class="probe-v" id="probe-temp-val">8,5 °C</strong>
+              </div>
+              <div class="probe-cell">
+                <span class="probe-k">Bağıl Nem</span>
+                <strong class="probe-v" id="probe-rh-val">%100</strong>
+              </div>
+              <div class="probe-cell">
+                <span class="probe-k">Yağış / Durum</span>
+                <strong class="probe-v" id="probe-precip-val">Yağmur</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: Guided COĞ.9.3.2 4-Stage Tasks -->
+        <div
+          class="inspector-body inspector-tasks"
+          id="pane-inspector-tasks"
+          role="tabpanel"
+          aria-labelledby="tab-inspector-tasks"
+          hidden
+        >
+          <div id="progression-mount" class="progression-inner"></div>
+        </div>
+      </aside>
+
+      <!-- ONE Clean Bottom Centered Experiment Control Capsule (adapts per active regime) -->
+      <footer class="bottom-capsule-wrap" aria-label="Canlı Rüzgâr Tüneli Denetimleri">
+        <!-- Mode 1 Capsule: Orographic & Föhn -->
+        <div class="hud-surface bottom-capsule" id="capsule-orografik">
+          <div class="inline-slider-field">
+            <div class="inline-slider-head">
+              <label for="slider-mtn">Dağ Yüksekliği</label>
+              <output for="slider-mtn" id="val-mtn">2400 m</output>
+            </div>
+            <input type="range" id="slider-mtn" class="lab-slider" min="800" max="3200" step="50" value="2400" aria-valuetext="2400 metre dağ yüksekliği" />
+          </div>
+
+          <div class="inline-slider-field">
+            <div class="inline-slider-head">
+              <label for="slider-sea-t">Deniz Sıcaklığı</label>
+              <output for="slider-sea-t" id="val-sea-t">16 °C</output>
+            </div>
+            <input type="range" id="slider-sea-t" class="lab-slider lab-slider-warm" min="4" max="28" step="1" value="16" aria-valuetext="16 derece deniz sıcaklığı" />
+          </div>
+
+          <div class="inline-slider-field">
+            <div class="inline-slider-head">
+              <label for="slider-oro-rh">Deniz Nemi</label>
+              <output for="slider-oro-rh" id="val-oro-rh">%85</output>
+            </div>
+            <input type="range" id="slider-oro-rh" class="lab-slider" min="45" max="98" step="1" value="85" aria-valuetext="%85 bağıl nem" />
+          </div>
+
+          <span class="cap-sep" aria-hidden="true"></span>
+
+          <div class="inline-slider-field inline-slider-probe">
+            <div class="inline-slider-head">
+              <label for="slider-probe-oro">3B Prob (X)</label>
+              <output for="slider-probe-oro" id="val-probe-oro">-2,4</output>
+            </div>
+            <input type="range" id="slider-probe-oro" class="lab-slider lab-slider-probe" min="-10.5" max="10.5" step="0.2" value="-2.4" aria-valuetext="Prob konumu -2,4" />
+          </div>
+        </div>
+
+        <!-- Mode 2 Capsule: Frontal Precipitation -->
+        <div class="hud-surface bottom-capsule" id="capsule-cephe" hidden>
+          <div class="inline-slider-field">
+            <div class="inline-slider-head">
+              <label for="slider-cold-t">Soğuk Hava</label>
+              <output for="slider-cold-t" id="val-cold-t">4 °C</output>
+            </div>
+            <input type="range" id="slider-cold-t" class="lab-slider" min="-6" max="14" step="1" value="4" aria-valuetext="4 derece soğuk hava" />
+          </div>
+
+          <div class="inline-slider-field">
+            <div class="inline-slider-head">
+              <label for="slider-warm-t">Sıcak Hava</label>
+              <output for="slider-warm-t" id="val-warm-t">22 °C</output>
+            </div>
+            <input type="range" id="slider-warm-t" class="lab-slider lab-slider-warm" min="14" max="34" step="1" value="22" aria-valuetext="22 derece sıcak hava" />
+          </div>
+
+          <div class="inline-slider-field">
+            <div class="inline-slider-head">
+              <label for="slider-front-rh">Nem</label>
+              <output for="slider-front-rh" id="val-front-rh">%82</output>
+            </div>
+            <input type="range" id="slider-front-rh" class="lab-slider" min="45" max="98" step="1" value="82" aria-valuetext="%82 cephe nemi" />
+          </div>
+
+          <span class="cap-sep" aria-hidden="true"></span>
+
+          <div class="inline-slider-field inline-slider-probe">
+            <div class="inline-slider-head">
+              <label for="slider-probe-front">3B Prob (X)</label>
+              <output for="slider-probe-front" id="val-probe-front">0,0</output>
+            </div>
+            <input type="range" id="slider-probe-front" class="lab-slider lab-slider-probe" min="-10.5" max="10.5" step="0.2" value="0" aria-valuetext="Prob konumu 0" />
+          </div>
+        </div>
+
+        <!-- Mode 3 Capsule: Convective / Kırkikindi -->
+        <div class="hud-surface bottom-capsule capsule-conv" id="capsule-yukselim" hidden>
+          <div class="inline-slider-field">
+            <div class="inline-slider-head">
+              <label for="slider-ground-t">Zemin Sıcaklığı</label>
+              <output for="slider-ground-t" id="val-ground-t">34 °C</output>
+            </div>
+            <input type="range" id="slider-ground-t" class="lab-slider lab-slider-warm" min="18" max="42" step="1" value="34" aria-valuetext="34 derece zemin sıcaklığı" />
+          </div>
+
+          <div class="inline-slider-field">
+            <div class="inline-slider-head">
+              <label for="slider-conv-rh">Bağıl Nem</label>
+              <output for="slider-conv-rh" id="val-conv-rh">%74</output>
+            </div>
+            <input type="range" id="slider-conv-rh" class="lab-slider" min="35" max="95" step="1" value="74" aria-valuetext="%74 bağıl nem" />
+          </div>
+
+          <span class="cap-sep" aria-hidden="true"></span>
+
+          <div class="inline-slider-field inline-slider-probe">
+            <div class="inline-slider-head">
+              <label for="slider-probe-conv">3B Prob (X)</label>
+              <output for="slider-probe-conv" id="val-probe-conv">0,0</output>
+            </div>
+            <input type="range" id="slider-probe-conv" class="lab-slider lab-slider-probe" min="-10.5" max="10.5" step="0.2" value="0" aria-valuetext="Prob konumu 0" />
+          </div>
+        </div>
+      </footer>
+
+      <p id="sr-status" class="visually-hidden" role="status" aria-live="polite"></p>
+    </div>
+
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>

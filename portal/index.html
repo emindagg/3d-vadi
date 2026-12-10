@@ -15,6 +15,7 @@
       --cobalt: #1d5fa8;
       --terracotta: #c4491a;
       --maritime: #0b6e75;
+      --meteo: #2b5b84;
       --shadow: 0 14px 36px rgba(17, 29, 44, 0.08);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -61,8 +62,8 @@
       max-width: 1180px;
       width: 100%;
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-      gap: 24px;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 22px;
     }
     .card {
       background: var(--surface);
@@ -100,6 +101,7 @@
       padding: 4px 10px;
       border-radius: 999px;
     }
+    .badge-meteo { color: var(--meteo); background: rgba(43, 91, 132, 0.11); }
     .badge-maritime { color: var(--maritime); background: rgba(11, 110, 117, 0.11); }
     .badge-cobalt { color: var(--cobalt); background: rgba(29, 95, 168, 0.1); }
     .badge-terra { color: var(--terracotta); background: rgba(196, 73, 26, 0.11); }
@@ -142,6 +144,7 @@
       transition: filter 0.15s ease;
     }
     .cta:hover { filter: brightness(1.08); }
+    .cta-meteo { background: var(--meteo); }
     .cta-maritime { background: var(--maritime); }
     .cta-cobalt { background: var(--cobalt); }
     .cta-terra { background: var(--terracotta); }
@@ -163,6 +166,22 @@
   </header>
 
   <main class="grid">
+    <article class="card">
+      <img class="thumb" src="./thumbs/yagis-fohn.png" alt="Yamaç, Cephe, Yükselim Yağışı ve Föhn Rüzgârı 3B Tüneli" />
+      <div class="body">
+        <span class="badge badge-meteo">9. Sınıf · 3. Ünite · COĞ.9.3.2</span>
+        <h2>Yamaç–Cephe–Yükselim Yağışı &amp; Föhn 3B Tüneli</h2>
+        <p>3 rejimli etkileşimli 3B rüzgâr tünelinde canlı dağ yüksekliği ve nem ayarlarıyla yamaç yağışı ile +1°C/100 m Föhn ısınmasını, soğuk-sıcak cephe kamasını ve Kırkikindi kümülonimbus bulutunu sürüklenebilir 3B sıcaklık-nem probuyla ölçün.</p>
+        <div class="tags">
+          <span class="tag">Canlı Föhn &amp; Kar Erimesi</span>
+          <span class="tag">3B Sıcaklık-Nem Probu</span>
+          <span class="tag">Cephe &amp; Kırkikindi Cb</span>
+          <span class="tag">Adyabatik Profil</span>
+        </div>
+        <a class="cta cta-meteo" href="./yagis-fohn/">3B Tüneli Başlat &rarr;</a>
+      </div>
+    </article>
+
     <article class="card">
       <img class="thumb" src="./thumbs/mavi-vatan.png" alt="Mavi Vatan Deniz Yetki Alanları ve Sınıraşan Sular Laboratuvarı" />
       <div class="body">

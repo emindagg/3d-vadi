@@ -26,6 +26,12 @@ jobs:
         with:
           node-version: "20"
 
+      - name: Build Yagis & Fohn 3D Tuneli (COG.9.3.2) WebGL app
+        working-directory: YAGIS_FOHN_3D_TUNELI/web
+        run: |
+          npm ci
+          npm run build
+
       - name: Build Mavi Vatan & Sinirasan Sular (COG.11.3.2) WebGL app
         working-directory: MAVI_VATAN_SU_YONETIMI_SIMULASYONU/web
         run: |
@@ -46,11 +52,13 @@ jobs:
 
       - name: Assemble GitHub Pages site
         run: |
-          mkdir -p _site/thumbs _site/mavi-vatan _site/canak-vadi _site/akarsu-vadisi
+          mkdir -p _site/thumbs _site/yagis-fohn _site/mavi-vatan _site/canak-vadi _site/akarsu-vadisi
           cp portal/index.html _site/index.html
+          cp YAGIS_FOHN_3D_TUNELI/renders/stage_02_fohn_ruzgari.png _site/thumbs/yagis-fohn.png
           cp MAVI_VATAN_SU_YONETIMI_SIMULASYONU/renders/stage_02_mavi_vatan_yetki_katmanlari.png _site/thumbs/mavi-vatan.png
           cp CANAK_VADI_TERSELME_SIMULASYONU/renders/stage_03_inversion_trap.png _site/thumbs/canak-vadi.png
           cp AKARSU_VADISI_SIMULASYONU/renders/stage_04_floodplain.png _site/thumbs/akarsu-vadisi.png
+          cp -r YAGIS_FOHN_3D_TUNELI/web/dist/* _site/yagis-fohn/
           cp -r MAVI_VATAN_SU_YONETIMI_SIMULASYONU/web/dist/* _site/mavi-vatan/
           cp -r CANAK_VADI_TERSELME_SIMULASYONU/web/dist/* _site/canak-vadi/
           cp -r AKARSU_VADISI_SIMULASYONU/web/dist/* _site/akarsu-vadisi/

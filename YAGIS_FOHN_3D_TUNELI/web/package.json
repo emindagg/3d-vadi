@@ -1,0 +1,18 @@
+{
+  "name": "yagis-fohn-3d-tuneli",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "COĞ.9.3.2 — Yamaç, Cephe, Yükselim Yağışı ve Föhn Rüzgârı 3B Etkileşimli Rüzgâr Tüneli",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.175.0"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}
