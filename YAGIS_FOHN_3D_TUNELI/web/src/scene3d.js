@@ -51,6 +51,15 @@ export {
 // 1. BINARY .VDEM DECODERS & WATERTIGHT MORPHABLE STRATIGRAPHIC MESHES
 // =============================================================================
 
+function clamp01(x) {
+  return x < 0.0 ? 0.0 : x > 1.0 ? 1.0 : x;
+}
+
+function smootherstep(e0, e1, x) {
+  const t = clamp01((x - e0) / Math.max(e1 - e0, 1e-6));
+  return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+}
+
 function decodeU16Field(buffer, desc, loKey, hiKey) {
   const count = desc.shape[0] * desc.shape[1];
   const u16 = new Uint16Array(buffer, desc.byteOffset, count);
@@ -596,6 +605,7 @@ export function createMeteoTunnelScene(containerEl, optionsOrMeta, maybeBuffer, 
   let activePresetId = 'isometric';
   let targetCursorMode = false;
   let probeX = -2.4;
+  let formationProgress = 0.0;
 
   let oroParams = { mountainHeightM: 2400, seaTempC: 16, humidityPct: 85 };
   let frontParams = { coldTempC: 4, warmTempC: 22, humidityPct: 82 };
@@ -619,6 +629,48 @@ export function createMeteoTunnelScene(containerEl, optionsOrMeta, maybeBuffer, 
     labels: true,
   };
 
+  function getFormationPhase(p = formationProgress) {
+    if (p < 0.25) return 0;
+    if (p < 0.50) return 1;
+    if (p < 0.75) return 2;
+    return 3;
+  }
+
+  function applyFormationTerrainUniforms() {
+    // Mode 1: Unmelted leeward snowpack during Phases 1-3 -> visible live snowmelt in Phase 4 (0.75..1.0)!
+    const meltRamp = smootherstep(0.75, 1.0, formationProgress);
+    const wetRamp = smootherstep(0.48, 0.72, formationProgress);
+    const dryRamp = 0.22 + 0.78 * smootherstep(0.72, 1.0, formationProgress);
+
+    oroTerrainUniforms.uFohnMelt.value = clamp01(oroMetrics.snow_melt_pct / 100.0) * meltRamp;
+    oroTerrainUniforms.uSnowCoverEnabled.value = layerVis.snowCover ? 1.0 : 0.0;
+    oroTerrainUniforms.uWindwardWetness.value = clamp01(oroMetrics.precip_mm_hr / 32.0) * wetRamp;
+    oroTerrainUniforms.uFohnDryness.value = clamp01(oroMetrics.fohn_delta_c / 11.0) * dryRamp;
+
+    if (activeMode === 'cephe') {
+      plainTerrainUniforms.uRegimeMode.value = 0.0;
+      plainTerrainUniforms.uFrontX.value = frontSystems.getEffectiveFrontX();
+      plainTerrainUniforms.uRainIntensity.value =
+        clamp01(Math.max(0.1, frontMetrics.precip_mm_hr / 22.0)) * smootherstep(0.72, 0.94, formationProgress);
+    } else if (activeMode === 'yukselim') {
+      plainTerrainUniforms.uRegimeMode.value = 1.0;
+      plainTerrainUniforms.uHeatIntensity.value =
+        clamp01((convMetrics.ground_c - 20.0) / 20.0) * (0.15 + 0.85 * smootherstep(0.0, 0.28, formationProgress));
+      plainTerrainUniforms.uRainIntensity.value =
+        clamp01(convMetrics.precip_mm_hr / 38.0) * smootherstep(0.73, 0.92, formationProgress);
+    }
+  }
+
+  function setProgress(p) {
+    const val = Number(p);
+    formationProgress = clamp01(Number.isFinite(val) ? val : 0.0);
+    oroSystems.setProgress(formationProgress);
+    frontSystems.setProgress(formationProgress);
+    convSystems.setProgress(formationProgress);
+    applyFormationTerrainUniforms();
+    return formationProgress;
+  }
+
   function syncOroVisuals() {
     morphOrographicTerrain(oroParams.mountainHeightM);
     oroMetrics = evaluateOrographicPhysics(meta, oroParams);
@@ -626,22 +678,17 @@ export function createMeteoTunnelScene(containerEl, optionsOrMeta, maybeBuffer, 
     oroTerrainUniforms.uMountainHeightBu.value = oroMetrics.mountain_height_m / mPerBu;
     oroTerrainUniforms.uLclZBu.value = oroMetrics.z_lcl_bu;
     oroTerrainUniforms.uFreezeZBu.value = oroMetrics.z_freeze_bu;
-    oroTerrainUniforms.uFohnMelt.value = Math.max(0.0, Math.min(1.0, oroMetrics.snow_melt_pct / 100.0));
-    oroTerrainUniforms.uSnowCoverEnabled.value = layerVis.snowCover ? 1.0 : 0.0;
-    oroTerrainUniforms.uWindwardWetness.value = Math.max(0.0, Math.min(1.0, oroMetrics.precip_mm_hr / 32.0));
-    oroTerrainUniforms.uFohnDryness.value = Math.max(0.0, Math.min(1.0, oroMetrics.fohn_delta_c / 11.0));
 
     oroSystems.syncPhysics(oroMetrics);
+    applyFormationTerrainUniforms();
     if (activeMode === 'orografik') syncProbe(false);
   }
 
   function syncFrontalVisuals() {
     frontMetrics = evaluateFrontalPhysics(meta, frontParams);
     frontSystems.syncPhysics(frontMetrics);
+    applyFormationTerrainUniforms();
     if (activeMode === 'cephe') {
-      plainTerrainUniforms.uRegimeMode.value = 0.0;
-      plainTerrainUniforms.uFrontX.value = frontMetrics.front_x;
-      plainTerrainUniforms.uRainIntensity.value = Math.max(0.1, Math.min(1.0, frontMetrics.precip_mm_hr / 22.0));
       syncProbe(false);
     }
   }
@@ -649,10 +696,8 @@ export function createMeteoTunnelScene(containerEl, optionsOrMeta, maybeBuffer, 
   function syncConvectiveVisuals() {
     convMetrics = evaluateConvectivePhysics(meta, convParams);
     convSystems.syncPhysics(convMetrics);
+    applyFormationTerrainUniforms();
     if (activeMode === 'yukselim') {
-      plainTerrainUniforms.uRegimeMode.value = 1.0;
-      plainTerrainUniforms.uHeatIntensity.value = Math.max(0.0, Math.min(1.0, (convMetrics.ground_c - 20.0) / 20.0));
-      plainTerrainUniforms.uRainIntensity.value = Math.max(0.0, Math.min(1.0, convMetrics.precip_mm_hr / 38.0));
       syncProbe(false);
     }
   }
@@ -952,8 +997,8 @@ export function createMeteoTunnelScene(containerEl, optionsOrMeta, maybeBuffer, 
       const xCrest = bounds.xCrest ?? 0.2;
       const xValleyToe = bounds.xValleyToe ?? 5.2;
 
-      // Check windward orographic cloud proxy first when clouds visible
-      if (layerVis.clouds && oroMetrics.has_cloud) {
+      // Check windward orographic cloud proxy when clouds are formed (or during target click task)
+      if (layerVis.clouds && oroMetrics.has_cloud && (formationProgress > 0.22 || targetCursorMode)) {
         const cHits = raycaster.intersectObjects(oroSystems.pickMeshes, false);
         if (cHits.length > 0) {
           const pt = cHits[0].point;
@@ -1015,8 +1060,14 @@ export function createMeteoTunnelScene(containerEl, optionsOrMeta, maybeBuffer, 
     }
 
     if (activeMode === 'cephe') {
-      const xFront = bounds.xFrontSurface ?? 0.4;
-      const pHits = raycaster.intersectObjects(frontSystems.pickMeshes, false);
+      const xFront = frontSystems.getEffectiveFrontX();
+      const activeFrontPicks = frontSystems.pickMeshes.filter((m) => {
+        const fid = m.userData?.pickFeatureId;
+        if (fid === 'cephe_bulutu') return (layerVis.clouds && formationProgress > 0.45) || targetCursorMode;
+        if (fid === 'cephe_hatti') return (layerVis.frontWedge && formationProgress > 0.22) || targetCursorMode;
+        return layerVis.frontWedge || targetCursorMode;
+      });
+      const pHits = raycaster.intersectObjects(activeFrontPicks, false);
       if (pHits.length > 0) {
         const hit = pHits[0];
         const geo = worldToGeo(hit.point.x, hit.point.y, hit.point.z);
@@ -1063,7 +1114,9 @@ export function createMeteoTunnelScene(containerEl, optionsOrMeta, maybeBuffer, 
     }
 
     // Mode 3: yukselim
-    const cHits = raycaster.intersectObjects(convSystems.pickMeshes, false);
+    const activeConvPicks =
+      (layerVis.clouds && formationProgress > 0.24) || targetCursorMode ? convSystems.pickMeshes : [];
+    const cHits = raycaster.intersectObjects(activeConvPicks, false);
     if (cHits.length > 0) {
       const hit = cHits[0];
       const geo = worldToGeo(hit.point.x, hit.point.y, hit.point.z);
@@ -1130,6 +1183,7 @@ export function createMeteoTunnelScene(containerEl, optionsOrMeta, maybeBuffer, 
   // ---------------------------------------------------------------------------
   // 2I. Initialize State, Resize & Main 60 FPS Animation Loop
   // ---------------------------------------------------------------------------
+  setProgress(0.0);
   syncOroVisuals();
   syncFrontalVisuals();
   syncConvectiveVisuals();
@@ -1213,7 +1267,14 @@ export function createMeteoTunnelScene(containerEl, optionsOrMeta, maybeBuffer, 
       onHotspotsUpdate(getProjectedHotspots());
     }
     if (onFrame) {
-      onFrame({ elapsed, dt, mode: activeMode, frameCount });
+      onFrame({
+        elapsed,
+        dt,
+        mode: activeMode,
+        progress: formationProgress,
+        phase: getFormationPhase(),
+        frameCount,
+      });
     }
   }
 
@@ -1227,6 +1288,13 @@ export function createMeteoTunnelScene(containerEl, optionsOrMeta, maybeBuffer, 
       const m = nextMode === 'cephe' || nextMode === 'yukselim' ? nextMode : 'orografik';
       const changed = m !== activeMode;
       activeMode = m;
+
+      if (opts && opts.progress !== undefined && Number.isFinite(Number(opts.progress))) {
+        formationProgress = clamp01(Number(opts.progress));
+        oroSystems.setProgress(formationProgress);
+        frontSystems.setProgress(formationProgress);
+        convSystems.setProgress(formationProgress);
+      }
 
       oroRoot.visible = m === 'orografik';
       plainRoot.visible = m !== 'orografik';
@@ -1249,6 +1317,15 @@ export function createMeteoTunnelScene(containerEl, optionsOrMeta, maybeBuffer, 
 
     getMode() {
       return activeMode;
+    },
+
+    // Progressive 4-Phase Formation Timeline (0.0 clear sky -> 1.0 full storm/Föhn)
+    setProgress,
+    getProgress() {
+      return formationProgress;
+    },
+    getFormationPhase() {
+      return getFormationPhase();
     },
 
     // Mode 1: Orographic & Föhn
@@ -1355,6 +1432,8 @@ export function createMeteoTunnelScene(containerEl, optionsOrMeta, maybeBuffer, 
       return {
         mode: activeMode,
         preset: activePresetId,
+        progress: formationProgress,
+        phase: getFormationPhase(),
         frameCount,
         drawCalls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,

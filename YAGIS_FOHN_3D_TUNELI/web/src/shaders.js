@@ -1098,6 +1098,7 @@ export function createLclPlaneMaterial() {
   const uniforms = {
     uColor: { value: new THREE.Color(0x0284c7) },
     uTime: { value: 0.0 },
+    uOpacityScale: { value: 1.0 },
   };
   const material = new THREE.ShaderMaterial({
     transparent: true,
@@ -1115,15 +1116,17 @@ export function createLclPlaneMaterial() {
     fragmentShader: /* glsl */ `
       uniform vec3 uColor;
       uniform float uTime;
+      uniform float uOpacityScale;
       varying vec3 vWorldPos;
       void main() {
         // Subtle scientific dashed condensation-level contour sheet
         float gridX = 1.0 - smoothstep(0.03, 0.08, abs(fract(vWorldPos.x * 0.65) - 0.5));
         float gridZ = 1.0 - smoothstep(0.03, 0.08, abs(fract(vWorldPos.z * 0.65) - 0.5));
         float rim = smoothstep(5.8, 6.8, abs(vWorldPos.z));
-        float alpha = 0.07 + max(gridX, gridZ) * 0.14 + rim * 0.22;
+        float alpha = (0.07 + max(gridX, gridZ) * 0.14 + rim * 0.22) * uOpacityScale;
+        if (alpha < 0.004) discard;
         vec3 col = mix(uColor, vec3(0.75, 0.92, 1.0), max(gridX, gridZ) * 0.55 + rim * 0.5);
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.48));
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.52));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

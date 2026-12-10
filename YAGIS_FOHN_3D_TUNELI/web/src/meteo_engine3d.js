@@ -94,6 +94,17 @@ function disposeObjectTree(root) {
   mats.forEach((m) => m.dispose());
 }
 
+function setTubeProgress(mesh, reach, tubularSegs, radialSegs) {
+  const segs = Math.round(clamp(reach, 0.0, 1.0) * tubularSegs);
+  if (segs <= 0) {
+    mesh.visible = false;
+    mesh.geometry.setDrawRange(0, 0);
+  } else {
+    mesh.visible = true;
+    mesh.geometry.setDrawRange(0, segs * radialSegs * 6);
+  }
+}
+
 // =============================================================================
 // 2. EXACT ATMOSPHERIC THERMODYNAMICS (1:1 WITH scripts/config.py)
 // =============================================================================
@@ -847,21 +858,21 @@ export function createOrographicSystems({
   const streamLanesY = [-3.6, -1.2, 1.2, 3.6];
 
   const humidTubeMat = new THREE.MeshStandardMaterial({
-    color: 0x0ea5e9,
-    emissive: 0x0284c7,
-    emissiveIntensity: 0.55,
+    color: 0x0284c7,
+    emissive: 0x0369a1,
+    emissiveIntensity: 0.72,
     roughness: 0.25,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.84,
     depthWrite: false,
   });
   const fohnTubeMat = new THREE.MeshStandardMaterial({
-    color: 0xea580c,
-    emissive: 0xdc2626,
-    emissiveIntensity: 0.85,
+    color: 0xdc2626,
+    emissive: 0xb91c1c,
+    emissiveIntensity: 0.92,
     roughness: 0.22,
     transparent: true,
-    opacity: 0.88,
+    opacity: 0.92,
     depthWrite: false,
   });
 
@@ -872,15 +883,15 @@ export function createOrographicSystems({
 
   const arrowGeo = makeArrowChevronGeo(1.15);
   const humidArrowMat = new THREE.MeshStandardMaterial({
-    color: 0x7dd3fc,
-    emissive: 0x0ea5e9,
-    emissiveIntensity: 0.85,
+    color: 0x38bdf8,
+    emissive: 0x0284c7,
+    emissiveIntensity: 0.95,
     roughness: 0.2,
   });
   const fohnArrowMat = new THREE.MeshStandardMaterial({
-    color: 0xfb923c,
+    color: 0xf97316,
     emissive: 0xdc2626,
-    emissiveIntensity: 1.05,
+    emissiveIntensity: 1.15,
     roughness: 0.18,
   });
 
@@ -910,9 +921,9 @@ export function createOrographicSystems({
     const crestXBase = meta.bounds.xCrest ?? 0.2;
     const fohnHeat = clamp(phys.fohn_delta_c / 10.0, 0.15, 1.0);
     fohnTubeMat.color.setRGB(
-      THREE.MathUtils.lerp(0.88, 0.98, fohnHeat),
-      THREE.MathUtils.lerp(0.56, 0.26, fohnHeat),
-      THREE.MathUtils.lerp(0.18, 0.08, fohnHeat)
+      THREE.MathUtils.lerp(0.86, 0.92, fohnHeat),
+      THREE.MathUtils.lerp(0.38, 0.14, fohnHeat),
+      THREE.MathUtils.lerp(0.10, 0.06, fohnHeat)
     );
     fohnTubeMat.emissive.copy(fohnTubeMat.color);
     fohnArrowMat.emissive.copy(fohnTubeMat.color);
@@ -946,7 +957,7 @@ export function createOrographicSystems({
       }
       const fCurve = new THREE.CatmullRomCurve3(fPts);
       fohnCurves.push(fCurve);
-      const fTube = new THREE.Mesh(new THREE.TubeGeometry(fCurve, 36, 0.048, 7, false), fohnTubeMat);
+      const fTube = new THREE.Mesh(new THREE.TubeGeometry(fCurve, 36, 0.056, 7, false), fohnTubeMat);
       fTube.renderOrder = 8;
       airflowGroup.add(fTube);
       fohnTubeMeshes.push(fTube);
@@ -954,10 +965,11 @@ export function createOrographicSystems({
   }
 
   // ---------------------------------------------------------------------------
-  // 4G. Reactive State Sync & Per-Frame Animation
+  // 4G. Reactive State Sync, Progressive 4-Phase Genesis & Per-Frame Animation
   // ---------------------------------------------------------------------------
   let phys = evaluateOrographicPhysics(meta, meta.orographic?.defaultParams);
   let visFlags = { clouds: true, precipitation: true, airflow: true, lclPlane: true };
+  let progress = 0.0;
   const _dummy = new THREE.Object3D();
   const _p = new THREE.Vector3();
   const _tan = new THREE.Vector3();
@@ -965,26 +977,46 @@ export function createOrographicSystems({
 
   function syncPhysics(nextPhys) {
     phys = nextPhys;
-    seaUniforms.uEvapIntensity.value = clamp((phys.sea_temp_c - 6.0) / 22.0 * (phys.humidity_pct / 100.0), 0.15, 1.0);
     lclPlaneMesh.position.y = Math.max(0.18, phys.z_lcl_bu);
-
-    const stormF = clamp(phys.precip_mm_hr / 42.0, 0.0, 0.85);
-    oroCloudUniforms.uStormFactor.value = stormF;
 
     const hBu = phys.mountain_height_m / (meta.bounds.metersPerBUZ ?? 800.0);
     oroCloudProxy.position.set(-2.0, Math.max(phys.z_lcl_bu + 0.65, hBu * 0.62), 0.0);
     oroCloudProxy.scale.y = Math.max(0.4, (hBu - phys.z_lcl_bu + 0.8) / 2.2);
 
     rebuildAirflowSplines(phys);
-    applyVisibility();
+    applyProgressVisuals();
   }
 
-  function applyVisibility() {
-    oroCloudMesh.visible = visFlags.clouds && phys.has_cloud;
-    oroRainMesh.visible = visFlags.precipitation && phys.has_cloud && phys.precip_mm_hr > 0.5;
-    oroSnowMesh.visible = visFlags.precipitation && phys.has_snow_precip;
+  function applyProgressVisuals() {
+    const evapBase = clamp(((phys.sea_temp_c - 6.0) / 22.0) * (phys.humidity_pct / 100.0), 0.15, 1.0);
+    seaUniforms.uEvapIntensity.value = evapBase * (0.35 + 0.65 * smootherstep(0.0, 0.25, progress));
+
+    const lclAlpha = smootherstep(0.20, 0.36, progress);
+    lclUniforms.uOpacityScale.value = lclAlpha;
+
+    const stormBase = clamp(phys.precip_mm_hr / 42.0, 0.0, 0.85);
+    oroCloudUniforms.uStormFactor.value = stormBase * smootherstep(0.44, 0.72, progress);
+
+    const humidReach = 0.22 + 0.78 * smootherstep(0.0, 0.30, progress);
+    const fohnReach = smootherstep(0.72, 0.96, progress);
+    for (let i = 0; i < humidTubeMeshes.length; i++) {
+      setTubeProgress(humidTubeMeshes[i], humidReach, 36, 7);
+    }
+    for (let i = 0; i < fohnTubeMeshes.length; i++) {
+      setTubeProgress(fohnTubeMeshes[i], fohnReach, 36, 7);
+    }
+
+    oroCloudMesh.visible = visFlags.clouds && phys.has_cloud && progress > 0.22;
+    oroRainMesh.visible = visFlags.precipitation && phys.has_cloud && phys.precip_mm_hr > 0.5 && progress > 0.48;
+    oroSnowMesh.visible = visFlags.precipitation && phys.has_snow_precip && progress > 0.50;
     airflowGroup.visible = visFlags.airflow;
-    lclPlaneMesh.visible = visFlags.lclPlane && phys.has_cloud;
+    fohnArrowsMesh.visible = visFlags.airflow && fohnReach > 0.04;
+    lclPlaneMesh.visible = visFlags.lclPlane && phys.has_cloud && lclAlpha > 0.02;
+  }
+
+  function setProgress(p) {
+    progress = clamp(Number(p) || 0.0, 0.0, 1.0);
+    applyProgressVisuals();
   }
 
   function setLayers(vis) {
@@ -992,7 +1024,7 @@ export function createOrographicSystems({
     visFlags.precipitation = vis.precipitation !== false;
     visFlags.airflow = vis.airflow !== false && vis.airflows !== false;
     visFlags.lclPlane = vis.lclPlane !== false;
-    applyVisibility();
+    applyProgressVisuals();
   }
 
   function update(elapsed) {
@@ -1006,7 +1038,7 @@ export function createOrographicSystems({
     const cloudThickBu = Math.max(0.15, hBu - zLcl);
     const crestXBase = meta.bounds.xCrest ?? 0.2;
 
-    // 1. Update billowing volumetric orographic cloud puffs anchored at z_LCL -> crest
+    // 1. Progressive billowing volumetric orographic cloud puffs (blooming LCL -> Crest across p=0.23..0.54!)
     if (oroCloudMesh.visible) {
       const startX = -4.6 + clamp((zLcl - 0.35) * 1.4, -0.3, 2.2);
       const endX = crestXBase + 0.72;
@@ -1014,16 +1046,24 @@ export function createOrographicSystems({
 
       for (let i = 0; i < NUM_ORO_PUFFS; i++) {
         const sp = puffSpecs[i];
+        const puffStart = 0.23 + sp.uX * 0.16 + sp.layer * 0.09;
+        const bloom = smootherstep(puffStart, puffStart + 0.11, progress);
+        if (bloom <= 0.005) {
+          _dummy.scale.set(0, 0, 0);
+          _dummy.updateMatrix();
+          oroCloudMesh.setMatrixAt(i, _dummy.matrix);
+          continue;
+        }
+
         const gx = startX + sp.uX * (endX - startX);
         const zTerr = Math.max(0.0, sampleOroTerrain(gx, sp.gy));
         const baseZ = Math.max(zLcl + 0.24, zTerr + 0.34);
-        const topLift = sp.layer * (0.42 + 0.52 * thickScale) * (0.45 + 0.55 * sp.uX);
+        const topLift = sp.layer * (0.42 + 0.52 * thickScale) * (0.45 + 0.55 * sp.uX) * bloom;
         const billow = Math.sin(elapsed * 0.65 + sp.phase) * 0.045;
         const gz = baseZ + 0.14 + topLift + billow;
 
-        // Taper clouds gently at outer north/south edges and crest evaporation cutoff
         const edgeFade = 1.0 - smootherstep(4.6, 5.9, Math.abs(sp.gy)) * 0.55;
-        const s = sp.rad * 0.84 * (0.68 + 0.42 * thickScale) * edgeFade;
+        const s = sp.rad * 0.84 * (0.68 + 0.42 * thickScale) * edgeFade * bloom;
         _dummy.position.copy(geoToWorld(gx, sp.gy, gz));
         _dummy.rotation.set(0, sp.phase * 0.5 + elapsed * 0.03, 0);
         _dummy.scale.set(s * sp.sx, s * sp.sy, s * sp.sz);
@@ -1033,13 +1073,14 @@ export function createOrographicSystems({
       oroCloudMesh.instanceMatrix.needsUpdate = true;
     }
 
-    // 2. Animated falling diagonal windward rain streaks (below freezing line!)
+    // 2. Animated falling diagonal windward rain streaks (Phase 3: p=0.48..0.68 ramp!)
     if (oroRainMesh.visible) {
+      const rainRamp = smootherstep(0.48, 0.68, progress);
       const startX = -4.5 + clamp((zLcl - 0.35) * 1.3, -0.2, 2.0);
       const endX = crestXBase + 0.15;
-      const rainOpacity = clamp(0.28 + (phys.precip_mm_hr / 42.0) * 0.52, 0.25, 0.80);
+      const rainOpacity = clamp(0.28 + (phys.precip_mm_hr / 42.0) * 0.52, 0.25, 0.80) * rainRamp;
       rainMat.opacity = rainOpacity;
-      const activeCount = Math.floor(NUM_RAIN * clamp(0.32 + phys.precip_mm_hr / 38.0, 0.30, 1.0));
+      const activeCount = Math.floor(NUM_RAIN * clamp(0.32 + phys.precip_mm_hr / 38.0, 0.30, 1.0) * rainRamp);
 
       for (let i = 0; i < NUM_RAIN; i++) {
         if (i >= activeCount) {
@@ -1069,8 +1110,10 @@ export function createOrographicSystems({
       oroRainMesh.instanceMatrix.needsUpdate = true;
     }
 
-    // 3. Gentle high-altitude snowfall near summit when T <= 0°C
+    // 3. Gentle high-altitude snowfall near summit when T <= 0°C (Phase 3 ramp!)
     if (oroSnowMesh.visible) {
+      const snowRamp = smootherstep(0.50, 0.70, progress);
+      snowMat.opacity = 0.88 * snowRamp;
       for (let i = 0; i < NUM_SNOW; i++) {
         const ss = snowSpecs[i];
         const gx = -4.2 + ss.uX * (crestXBase + 4.45);
@@ -1081,15 +1124,17 @@ export function createOrographicSystems({
         const driftX = Math.sin(elapsed * 2.2 + i) * 0.08;
         _dummy.position.copy(geoToWorld(gx + driftX, ss.gy, gz));
         _dummy.rotation.set(elapsed + i, elapsed * 0.7, 0);
-        _dummy.scale.setScalar(ss.size);
+        _dummy.scale.setScalar(ss.size * snowRamp);
         _dummy.updateMatrix();
         oroSnowMesh.setMatrixAt(i, _dummy.matrix);
       }
       oroSnowMesh.instanceMatrix.needsUpdate = true;
     }
 
-    // 4. Gliding humid blue & Föhn warm-orange airflow chevrons
+    // 4. Gliding humid blue (Phase 1+) & red-orange Föhn (Phase 4!) airflow chevrons
     if (airflowGroup.visible) {
+      const humidReach = 0.22 + 0.78 * smootherstep(0.0, 0.30, progress);
+      const fohnReach = smootherstep(0.72, 0.96, progress);
       const fohnSpeed = 0.14 + clamp(phys.fohn_delta_c / 14.0, 0.0, 0.14);
       let idx = 0;
       for (let l = 0; l < streamLanesY.length; l++) {
@@ -1098,20 +1143,28 @@ export function createOrographicSystems({
         if (!hc || !fc) continue;
         for (let k = 0; k < ARROWS_PER_LANE; k++) {
           const uH = wrap01(k / ARROWS_PER_LANE + elapsed * 0.13 + l * 0.08);
-          hc.getPointAt(uH, _p);
-          hc.getTangentAt(uH, _tan);
-          _dummy.position.copy(_p);
-          _dummy.quaternion.setFromUnitVectors(_xAxis, _tan.normalize());
-          _dummy.scale.setScalar(1.0);
+          if (uH <= humidReach) {
+            hc.getPointAt(uH, _p);
+            hc.getTangentAt(uH, _tan);
+            _dummy.position.copy(_p);
+            _dummy.quaternion.setFromUnitVectors(_xAxis, _tan.normalize());
+            _dummy.scale.setScalar(1.0);
+          } else {
+            _dummy.scale.set(0, 0, 0);
+          }
           _dummy.updateMatrix();
           humidArrowsMesh.setMatrixAt(idx, _dummy.matrix);
 
           const uF = wrap01(k / ARROWS_PER_LANE + elapsed * fohnSpeed + l * 0.11);
-          fc.getPointAt(uF, _p);
-          fc.getTangentAt(uF, _tan);
-          _dummy.position.copy(_p);
-          _dummy.quaternion.setFromUnitVectors(_xAxis, _tan.normalize());
-          _dummy.scale.setScalar(1.05 + clamp(phys.fohn_delta_c / 16.0, 0.0, 0.38));
+          if (fohnReach > 0.04 && uF <= fohnReach) {
+            fc.getPointAt(uF, _p);
+            fc.getTangentAt(uF, _tan);
+            _dummy.position.copy(_p);
+            _dummy.quaternion.setFromUnitVectors(_xAxis, _tan.normalize());
+            _dummy.scale.setScalar((1.05 + clamp(phys.fohn_delta_c / 16.0, 0.0, 0.38)) * smootherstep(0.0, 0.18, fohnReach));
+          } else {
+            _dummy.scale.set(0, 0, 0);
+          }
           _dummy.updateMatrix();
           fohnArrowsMesh.setMatrixAt(idx, _dummy.matrix);
           idx++;
@@ -1128,6 +1181,7 @@ export function createOrographicSystems({
     root,
     pickMeshes,
     syncPhysics,
+    setProgress,
     setLayers,
     update,
     dispose() {
@@ -1168,12 +1222,14 @@ export function createFrontalSystems({ parentGroup, meta, samplePlainTerrain, su
   // 5B. Advancing Arctic-Blue Cold Air Mass Wedge (Cephe_Soguk_Kama)
   // ---------------------------------------------------------------------------
   const { material: wedgeMat, uniforms: wedgeUniforms } = createAirMassWedgeMaterial();
+  const wedgeXMin = -11.8;
+  const wedgeSpan = xFront - wedgeXMin;
   const wedgeShape = new THREE.Shape();
-  // Cross-section in XY plane (X = geo X, Y = geo Z) extruded along geo Y (-6..+6)
-  wedgeShape.moveTo(-11.8, 0.36);
-  wedgeShape.lineTo(xFront, 0.36);
-  wedgeShape.quadraticCurveTo(xFront - 0.55, 1.05, -2.2, 1.65);
-  wedgeShape.quadraticCurveTo(-6.8, 2.25, -11.8, 2.35);
+  // Cross-section pivoted at western boundary (local x = 0 -> world x = -11.8) so advancing scaleX stays flush!
+  wedgeShape.moveTo(0.0, 0.36);
+  wedgeShape.lineTo(wedgeSpan, 0.36);
+  wedgeShape.quadraticCurveTo(wedgeSpan - 0.55, 1.05, -2.2 - wedgeXMin, 1.65);
+  wedgeShape.quadraticCurveTo(-6.8 - wedgeXMin, 2.25, 0.0, 2.35);
   wedgeShape.closePath();
 
   const wedgeGeo = new THREE.ExtrudeGeometry(wedgeShape, {
@@ -1183,6 +1239,7 @@ export function createFrontalSystems({ parentGroup, meta, samplePlainTerrain, su
   });
   wedgeGeo.translate(0, 0, -6.1);
   const wedgeMesh = new THREE.Mesh(wedgeGeo, wedgeMat);
+  wedgeMesh.position.x = wedgeXMin;
   wedgeMesh.name = 'Cephe_Soguk_Kama';
   wedgeMesh.renderOrder = 6;
   tagFeature(wedgeMesh, 'soguk_kama');
@@ -1256,6 +1313,7 @@ export function createFrontalSystems({ parentGroup, meta, samplePlainTerrain, su
   });
 
   const warmCurves = [];
+  const warmTubes = [];
   const coldCurves = [];
   for (const gy of lanesY) {
     // Warm humid air flows west from +10.8 and climbs smoothly up over the cold wedge!
@@ -1272,6 +1330,7 @@ export function createFrontalSystems({ parentGroup, meta, samplePlainTerrain, su
     const wt = new THREE.Mesh(new THREE.TubeGeometry(wc, 36, 0.042, 7, false), warmTubeMat);
     wt.renderOrder = 8;
     airflowGroup.add(wt);
+    warmTubes.push(wt);
 
     // Cold dense air advances eastward along the surface (-10.8 -> xFront - 0.5)
     const cPts = [
@@ -1352,30 +1411,58 @@ export function createFrontalSystems({ parentGroup, meta, samplePlainTerrain, su
   root.add(fRainMesh);
 
   // ---------------------------------------------------------------------------
-  // 5F. Sync & Animation
+  // 5F. Sync, Progressive 4-Phase Genesis & Animation
   // ---------------------------------------------------------------------------
   let phys = evaluateFrontalPhysics(meta, meta.frontal?.defaultParams);
   let visFlags = { clouds: true, precipitation: true, airflow: true, frontWedge: true };
+  let progress = 0.0;
   const _dummy = new THREE.Object3D();
   const _p = new THREE.Vector3();
   const _tan = new THREE.Vector3();
   const _xAxis = new THREE.Vector3(1, 0, 0);
 
-  function syncPhysics(nextPhys) {
-    phys = nextPhys;
-    // Scale wedge height smoothly with temperature contrast (steeper/stronger cold wedge at high delta_t!)
-    const slopeScale = clamp(0.72 + (phys.delta_t_c / 24.0) * 0.50, 0.70, 1.24);
-    wedgeMesh.scale.y = slopeScale;
-    fCloudUniforms.uStormFactor.value = clamp(phys.precip_mm_hr / 24.0, 0.1, 0.85);
-    applyVisibility();
+  function getEffectiveFrontX() {
+    const scaleX = 0.22 + 0.78 * smootherstep(0.0, 0.36, progress);
+    return wedgeXMin + wedgeSpan * scaleX;
   }
 
-  function applyVisibility() {
+  function applyProgressVisuals() {
+    // Phase 1: Cold wedge expands smoothly eastward from western cutaway edge (-11.8) to X_FRONT (+0.4)
+    const adv = smootherstep(0.0, 0.36, progress);
+    const scaleX = 0.22 + 0.78 * adv;
+    wedgeMesh.scale.x = scaleX;
+    const effFrontX = wedgeXMin + wedgeSpan * scaleX;
+
+    // Phase 2: Synoptic surface front line rides the cold wedge leading edge & illuminates on contact
+    const lineScale = smootherstep(0.22, 0.40, progress);
+    frontLineGroup.position.x = effFrontX - xFront;
+    frontLineGroup.visible = visFlags.frontWedge && lineScale > 0.02;
+    frontLineGroup.scale.set(1.0, Math.max(0.05, lineScale), 1.0);
+
+    // Warm overrun streamlines grow westward from east sector -> climb the cold wedge ramp!
+    const warmReach = 0.18 + 0.82 * smootherstep(0.0, 0.52, progress);
+    for (let i = 0; i < warmTubes.length; i++) {
+      setTubeProgress(warmTubes[i], warmReach, 36, 7);
+    }
+
+    fCloudUniforms.uStormFactor.value = clamp(phys.precip_mm_hr / 24.0, 0.1, 0.85) * smootherstep(0.55, 0.88, progress);
+
     wedgeMesh.visible = visFlags.frontWedge;
-    frontLineGroup.visible = visFlags.frontWedge;
-    fCloudMesh.visible = visFlags.clouds;
-    fRainMesh.visible = visFlags.precipitation && phys.precip_mm_hr > 0.5;
+    fCloudMesh.visible = visFlags.clouds && progress > 0.45;
+    fRainMesh.visible = visFlags.precipitation && phys.precip_mm_hr > 0.5 && progress > 0.72;
     airflowGroup.visible = visFlags.airflow;
+  }
+
+  function syncPhysics(nextPhys) {
+    phys = nextPhys;
+    const slopeScale = clamp(0.72 + (phys.delta_t_c / 24.0) * 0.50, 0.70, 1.24);
+    wedgeMesh.scale.y = slopeScale;
+    applyProgressVisuals();
+  }
+
+  function setProgress(p) {
+    progress = clamp(Number(p) || 0.0, 0.0, 1.0);
+    applyProgressVisuals();
   }
 
   function setLayers(vis) {
@@ -1383,24 +1470,33 @@ export function createFrontalSystems({ parentGroup, meta, samplePlainTerrain, su
     visFlags.precipitation = vis.precipitation !== false;
     visFlags.airflow = vis.airflow !== false && vis.airflows !== false;
     visFlags.frontWedge = vis.frontWedge !== false;
-    applyVisibility();
+    applyProgressVisuals();
   }
 
   function update(elapsed) {
     wedgeUniforms.uTime.value = elapsed;
     fCloudUniforms.uTime.value = elapsed;
 
+    // Phase 3: Inclined frontal cloud deck blooms progressively from front edge upward!
     if (fCloudMesh.visible) {
       const zBaseFront = Math.max(1.88, phys.z_lcl_bu + 0.72);
       const zTopBack = Math.min(4.15, phys.cloud_top_bu + 0.42);
       for (let i = 0; i < NUM_FPUFFS; i++) {
         const sp = fpSpecs[i];
+        const puffStart = 0.46 + sp.uX * 0.18 + sp.layer * 0.08;
+        const bloom = smootherstep(puffStart, puffStart + 0.11, progress);
+        if (bloom <= 0.005) {
+          _dummy.scale.set(0, 0, 0);
+          _dummy.updateMatrix();
+          fCloudMesh.setMatrixAt(i, _dummy.matrix);
+          continue;
+        }
         const gx = xFront + 0.85 - sp.uX * 7.8;
         const slopeZ = zBaseFront + sp.uX * 0.92;
-        const lift = sp.layer * Math.max(0.38, (zTopBack - slopeZ) * 0.75);
+        const lift = sp.layer * Math.max(0.38, (zTopBack - slopeZ) * 0.75) * bloom;
         const gz = slopeZ + lift + Math.sin(elapsed * 0.55 + sp.phase) * 0.04;
         const edge = 1.0 - smootherstep(4.6, 5.9, Math.abs(sp.gy)) * 0.5;
-        const s = sp.rad * 0.80 * edge;
+        const s = sp.rad * 0.80 * edge * bloom;
         _dummy.position.copy(geoToWorld(gx, sp.gy, gz));
         _dummy.rotation.set(0, sp.phase + elapsed * 0.02, 0);
         _dummy.scale.set(s * sp.sx, s * sp.sy, s * sp.sz);
@@ -1410,9 +1506,11 @@ export function createFrontalSystems({ parentGroup, meta, samplePlainTerrain, su
       fCloudMesh.instanceMatrix.needsUpdate = true;
     }
 
+    // Phase 4: Broad frontal rain curtain ramps cleanly from 0 -> 1 across p=0.72..0.94!
     if (fRainMesh.visible) {
-      const activeCount = Math.floor(NUM_FRAIN * clamp(0.32 + phys.precip_mm_hr / 20.0, 0.28, 1.0));
-      fRainMat.opacity = clamp(0.38 + (phys.precip_mm_hr / 22.0) * 0.44, 0.34, 0.82);
+      const rainRamp = smootherstep(0.72, 0.94, progress);
+      const activeCount = Math.floor(NUM_FRAIN * clamp(0.32 + phys.precip_mm_hr / 20.0, 0.28, 1.0) * rainRamp);
+      fRainMat.opacity = clamp(0.38 + (phys.precip_mm_hr / 22.0) * 0.44, 0.34, 0.82) * rainRamp;
       for (let i = 0; i < NUM_FRAIN; i++) {
         if (i >= activeCount) {
           _dummy.scale.set(0, 0, 0);
@@ -1436,26 +1534,37 @@ export function createFrontalSystems({ parentGroup, meta, samplePlainTerrain, su
     }
 
     if (airflowGroup.visible) {
+      const warmReach = 0.18 + 0.82 * smootherstep(0.0, 0.52, progress);
+      const coldAdv = smootherstep(0.0, 0.36, progress);
+      const coldReach = 0.14 + 0.86 * coldAdv;
       let wIdx = 0;
       let cIdx = 0;
       for (let l = 0; l < lanesY.length; l++) {
         for (let k = 0; k < ARROWS_PER; k++) {
           const u = wrap01(k / ARROWS_PER + elapsed * 0.14 + l * 0.07);
-          warmCurves[l].getPointAt(u, _p);
-          warmCurves[l].getTangentAt(u, _tan);
-          _dummy.position.copy(_p);
-          _dummy.quaternion.setFromUnitVectors(_xAxis, _tan.normalize());
-          _dummy.scale.setScalar(1.0);
+          if (u <= warmReach) {
+            warmCurves[l].getPointAt(u, _p);
+            warmCurves[l].getTangentAt(u, _tan);
+            _dummy.position.copy(_p);
+            _dummy.quaternion.setFromUnitVectors(_xAxis, _tan.normalize());
+            _dummy.scale.setScalar(1.0);
+          } else {
+            _dummy.scale.set(0, 0, 0);
+          }
           _dummy.updateMatrix();
           warmArrows.setMatrixAt(wIdx++, _dummy.matrix);
         }
         for (let k = 0; k < 3; k++) {
           const u = wrap01(k / 3 + elapsed * 0.12 + l * 0.11);
-          coldCurves[l].getPointAt(u, _p);
-          coldCurves[l].getTangentAt(u, _tan);
-          _dummy.position.copy(_p);
-          _dummy.quaternion.setFromUnitVectors(_xAxis, _tan.normalize());
-          _dummy.scale.setScalar(0.95);
+          if (u <= coldReach) {
+            coldCurves[l].getPointAt(u, _p);
+            coldCurves[l].getTangentAt(u, _tan);
+            _dummy.position.copy(_p);
+            _dummy.quaternion.setFromUnitVectors(_xAxis, _tan.normalize());
+            _dummy.scale.setScalar(0.95);
+          } else {
+            _dummy.scale.set(0, 0, 0);
+          }
           _dummy.updateMatrix();
           coldArrows.setMatrixAt(cIdx++, _dummy.matrix);
         }
@@ -1471,6 +1580,8 @@ export function createFrontalSystems({ parentGroup, meta, samplePlainTerrain, su
     root,
     pickMeshes,
     syncPhysics,
+    setProgress,
+    getEffectiveFrontX,
     setLayers,
     update,
     dispose() {
@@ -1519,6 +1630,7 @@ export function createConvectiveSystems({ parentGroup, meta, samplePlainTerrain,
     depthWrite: false,
   });
   const thermalCurves = [];
+  const thermalTubes = [];
   const ringOffsets = [
     [2.35, 0.0],
     [-2.35, 0.0],
@@ -1544,6 +1656,7 @@ export function createConvectiveSystems({ parentGroup, meta, samplePlainTerrain,
     const tube = new THREE.Mesh(new THREE.TubeGeometry(c, 24, 0.052, 7, false), thermalMat);
     tube.renderOrder = 8;
     thermalGroup.add(tube);
+    thermalTubes.push(tube);
   }
 
   const arrowGeo = makeArrowChevronGeo(1.15);
@@ -1661,29 +1774,41 @@ export function createConvectiveSystems({ parentGroup, meta, samplePlainTerrain,
   root.add(boltMesh);
 
   // ---------------------------------------------------------------------------
-  // 6D. Sync & Animation
+  // 6D. Sync, Progressive 4-Phase Genesis & Animation
   // ---------------------------------------------------------------------------
   let phys = evaluateConvectivePhysics(meta, meta.convective?.defaultParams);
   let visFlags = { clouds: true, precipitation: true, airflow: true, thermalArrows: true };
+  let progress = 0.0;
   const _dummy = new THREE.Object3D();
   const _p = new THREE.Vector3();
   const _tan = new THREE.Vector3();
   const _xAxis = new THREE.Vector3(1, 0, 0);
 
-  function syncPhysics(nextPhys) {
-    phys = nextPhys;
-    cbUniforms.uStormFactor.value = clamp(phys.instability * 1.05, 0.05, 0.98);
-    // Stretch thermal updraft columns vertically to meet live z_lcl_bu
-    const lclStretch = clamp((phys.z_lcl_bu - 0.35) / 1.45, 0.55, 1.35);
-    thermalGroup.scale.y = lclStretch;
-    applyVisibility();
+  function applyProgressVisuals() {
+    const thermalReach = 0.12 + 0.88 * smootherstep(0.0, 0.32, progress);
+    for (let i = 0; i < thermalTubes.length; i++) {
+      setTubeProgress(thermalTubes[i], thermalReach, 24, 7);
+    }
+
+    const stormRamp = smootherstep(0.45, 0.80, progress);
+    cbUniforms.uStormFactor.value = clamp(phys.instability * 1.05, 0.05, 0.98) * stormRamp;
+
+    cbMesh.visible = visFlags.clouds && progress > 0.24;
+    cRainMesh.visible = visFlags.precipitation && phys.precip_mm_hr >= 4.0 && progress > 0.72;
+    thermalGroup.visible = visFlags.airflow && visFlags.thermalArrows;
+    boltMesh.visible = visFlags.clouds && visFlags.precipitation && phys.lightning_pct >= 25.0 && progress >= 0.78;
   }
 
-  function applyVisibility() {
-    cbMesh.visible = visFlags.clouds;
-    cRainMesh.visible = visFlags.precipitation && phys.precip_mm_hr >= 4.0;
-    thermalGroup.visible = visFlags.airflow && visFlags.thermalArrows;
-    boltMesh.visible = visFlags.clouds && visFlags.precipitation && phys.lightning_pct >= 25.0;
+  function syncPhysics(nextPhys) {
+    phys = nextPhys;
+    const lclStretch = clamp((phys.z_lcl_bu - 0.35) / 1.45, 0.55, 1.35);
+    thermalGroup.scale.y = lclStretch;
+    applyProgressVisuals();
+  }
+
+  function setProgress(p) {
+    progress = clamp(Number(p) || 0.0, 0.0, 1.0);
+    applyProgressVisuals();
   }
 
   function setLayers(vis) {
@@ -1691,30 +1816,32 @@ export function createConvectiveSystems({ parentGroup, meta, samplePlainTerrain,
     visFlags.precipitation = vis.precipitation !== false;
     visFlags.airflow = vis.airflow !== false && vis.airflows !== false;
     visFlags.thermalArrows = vis.thermalArrows !== false;
-    applyVisibility();
+    applyProgressVisuals();
   }
 
   function update(elapsed) {
     cbUniforms.uTime.value = elapsed;
 
-    // Periodic realistic lightning flicker when lightning_pct >= 25%
+    // Phase 4: Periodic realistic lightning flicker when progress >= 0.78 & lightning_pct >= 25%
     let flash = 0.0;
     if (boltMesh.visible) {
+      const lRamp = smootherstep(0.78, 0.90, progress);
       const cycle = (elapsed * 0.42) % 1.0;
       if (cycle < 0.045) flash = 1.0;
       else if (cycle > 0.075 && cycle < 0.115) flash = 0.72;
-      flash *= clamp((phys.lightning_pct - 20.0) / 70.0, 0.0, 1.0);
+      flash *= clamp((phys.lightning_pct - 20.0) / 70.0, 0.0, 1.0) * lRamp;
     }
     boltMat.opacity = flash;
     cbUniforms.uLightningFlash.value = flash;
 
-    // 1. Dynamically sculpted Cumulonimbus Cb Anvil Cloud (elevated cleanly above thermal updrafts & rain shaft!)
+    // 1. Progressive 3-tier Cumulonimbus Cb Genesis:
+    //    Phase 2 (0.25..0.50): flat white cumulus base at z_LCL -> Phase 3 (0.48..0.78): towering Cb column + flat Anvil Cap!
     if (cbMesh.visible) {
       const zBase = Math.max(2.05, phys.z_lcl_bu + 0.85);
       const zTop = Math.max(zBase + 1.55, phys.cloud_top_bu + 0.45);
       const colH = zTop - zBase;
-      const anvilSpread = smootherstep(0.28, 0.82, phys.instability); // spreads flat anvil at high CAPE!
-      const baseRadius = 1.85 + 1.25 * phys.instability;
+      const anvilSpread = smootherstep(0.28, 0.82, phys.instability) * smootherstep(0.56, 0.80, progress);
+      const baseRadius = (1.85 + 1.25 * phys.instability) * (0.55 + 0.45 * smootherstep(0.25, 0.55, progress));
 
       for (let i = 0; i < NUM_CB_PUFFS; i++) {
         const sp = cbSpecs[i];
@@ -1722,28 +1849,38 @@ export function createConvectiveSystems({ parentGroup, meta, samplePlainTerrain,
         let gy = 0;
         let gz = zBase;
         let sScale = 1.0;
+        let tierBloom = 0.0;
 
         if (sp.tier === 0) {
-          // Flat dark rain-heavy storm base well above ground so rain shaft & lightning shine beneath!
+          tierBloom = smootherstep(0.25 + sp.rN * 0.10, 0.39 + sp.rN * 0.10, progress);
           const r = sp.rN * baseRadius;
           gx = Math.cos(sp.ang) * r;
           gy = Math.sin(sp.ang) * r * 0.88;
           gz = zBase + sp.hN * 0.25;
-          sScale = 0.84;
+          sScale = 0.84 * tierBloom;
         } else if (sp.tier === 1) {
-          // Towering convective cauliflower turret
+          const pStart = 0.40 + sp.hN * 0.22;
+          tierBloom = smootherstep(pStart, pStart + 0.12, progress);
           const r = sp.rN * (1.05 + 0.85 * phys.instability) * (1.0 - 0.18 * sp.hN);
           gx = Math.cos(sp.ang) * r;
           gy = Math.sin(sp.ang) * r * 0.88;
-          gz = zBase + 0.22 + sp.hN * colH * 0.86;
-          sScale = 0.62 + 0.44 * phys.instability;
+          gz = zBase + 0.20 + sp.hN * colH * 0.86 * (0.4 + 0.6 * tierBloom);
+          sScale = (0.62 + 0.44 * phys.instability) * tierBloom;
         } else {
-          // Iconic flat spreading Anvil Cap (Örs Bulutu), leaning gently eastward (+X) with upper-level wind!
+          const pStart = 0.57 + sp.rN * 0.12;
+          tierBloom = smootherstep(pStart, pStart + 0.12, progress);
           const r = sp.rN * (1.65 + 3.15 * anvilSpread);
           gx = Math.cos(sp.ang) * r + 0.80 * anvilSpread;
           gy = Math.sin(sp.ang) * r * 0.80;
           gz = zTop - 0.16 + sp.hN * 0.30;
-          sScale = 0.34 + 0.72 * anvilSpread;
+          sScale = (0.34 + 0.72 * anvilSpread) * tierBloom;
+        }
+
+        if (tierBloom <= 0.005) {
+          _dummy.scale.set(0, 0, 0);
+          _dummy.updateMatrix();
+          cbMesh.setMatrixAt(i, _dummy.matrix);
+          continue;
         }
 
         const billow = Math.sin(elapsed * 0.78 + sp.phase) * 0.05;
@@ -1757,10 +1894,11 @@ export function createConvectiveSystems({ parentGroup, meta, samplePlainTerrain,
       cbMesh.instanceMatrix.needsUpdate = true;
     }
 
-    // 2. Concentrated Central Kırkikindi Rain Shaft (tall dramatic downpour from zBase down to steppe!)
+    // 2. Phase 4: Concentrated Central Kırkikindi Rain Shaft (p=0.73..0.92 ramp!)
     if (cRainMesh.visible) {
-      const activeCount = Math.floor(NUM_CRAIN * clamp(0.22 + phys.precip_mm_hr / 38.0, 0.20, 1.0));
-      cRainMat.opacity = clamp(0.42 + (phys.precip_mm_hr / 42.0) * 0.44, 0.36, 0.86);
+      const rainRamp = smootherstep(0.73, 0.92, progress);
+      const activeCount = Math.floor(NUM_CRAIN * clamp(0.22 + phys.precip_mm_hr / 38.0, 0.20, 1.0) * rainRamp);
+      cRainMat.opacity = clamp(0.42 + (phys.precip_mm_hr / 42.0) * 0.44, 0.36, 0.86) * rainRamp;
       const topZ = Math.max(2.05, phys.z_lcl_bu + 0.82);
       for (let i = 0; i < NUM_CRAIN; i++) {
         if (i >= activeCount) {
@@ -1782,18 +1920,23 @@ export function createConvectiveSystems({ parentGroup, meta, samplePlainTerrain,
       cRainMesh.instanceMatrix.needsUpdate = true;
     }
 
-    // 3. Ascending Golden Thermal Updraft Chevrons
+    // 3. Phase 1+: Ascending Golden Thermal Updraft Chevrons
     if (thermalGroup.visible) {
+      const thermalReach = 0.12 + 0.88 * smootherstep(0.0, 0.32, progress);
       const spd = 0.16 + clamp(phys.updraft_ms / 32.0, 0.0, 0.25);
       let idx = 0;
       for (let c = 0; c < thermalCurves.length; c++) {
         for (let k = 0; k < ARROWS_PER_COL; k++) {
           const u = wrap01(k / ARROWS_PER_COL + elapsed * spd + c * 0.12);
-          thermalCurves[c].getPointAt(u, _p);
-          thermalCurves[c].getTangentAt(u, _tan);
-          _dummy.position.copy(_p);
-          _dummy.quaternion.setFromUnitVectors(_xAxis, _tan.normalize());
-          _dummy.scale.setScalar(0.95 + 0.38 * phys.instability);
+          if (u <= thermalReach) {
+            thermalCurves[c].getPointAt(u, _p);
+            thermalCurves[c].getTangentAt(u, _tan);
+            _dummy.position.copy(_p);
+            _dummy.quaternion.setFromUnitVectors(_xAxis, _tan.normalize());
+            _dummy.scale.setScalar(0.95 + 0.38 * phys.instability);
+          } else {
+            _dummy.scale.set(0, 0, 0);
+          }
           _dummy.updateMatrix();
           thermalArrows.setMatrixAt(idx++, _dummy.matrix);
         }
@@ -1808,6 +1951,7 @@ export function createConvectiveSystems({ parentGroup, meta, samplePlainTerrain,
     root,
     pickMeshes,
     syncPhysics,
+    setProgress,
     setLayers,
     update,
     dispose() {

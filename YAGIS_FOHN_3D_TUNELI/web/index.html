@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="COĞ.9.3.2 — Yamaç, Cephe, Yükselim (Kırkikindi) Yağışı ve Föhn Rüzgârı 3B Etkileşimli Rüzgâr Tüneli: canlı dağ yüksekliği ve kar erimesi, sürüklenebilir 3B sıcaklık-nem probu, adyabatik profil ve 4 aşamalı görev sistemi."
+      content="COĞ.9.3.2 — Yamaç, Cephe, Yükselim (Kırkikindi) Yağışı ve Föhn Rüzgârı 3B Etkileşimli Rüzgâr Tüneli: adım adım yağış oluşum animasyonu, canlı dağ yüksekliği ve kar erimesi, sürüklenebilir 3B sıcaklık-nem probu, adyabatik profil ve 4 aşamalı görev sistemi."
     />
     <title>Yağış Türleri ve Föhn Rüzgârı 3B Tüneli — COĞ.9.3.2</title>
     <link
@@ -44,7 +44,7 @@
           </div>
         </div>
 
-        <!-- Minimalist 14px Jewel-Dot 3D Hotspot Layer (labels hidden by default; hover shows title, click opens card) -->
+        <!-- Minimalist 14px Jewel-Dot 3D Hotspot Layer -->
         <div id="hotspot-layer" class="hotspot-layer" aria-label="3B Etkileşimli Noktalar"></div>
 
         <!-- Live 2D-Projected Floating 3D Atmospheric Sensor Probe Pill -->
@@ -99,7 +99,7 @@
         </aside>
       </main>
 
-      <!-- Slim 42px Top Floating Bar (Title | 3-Regime Switcher | Görevler + Veri + ?) -->
+      <!-- Slim 42px Top Floating Bar -->
       <header class="top-bar">
         <div class="hud-surface brand-pill">
           <span class="brand-mark" aria-hidden="true">
@@ -198,18 +198,18 @@
           </button>
         </div>
         <dl class="shortcut-list">
+          <div class="shortcut-row"><dt><kbd>Space</kbd></dt><dd>Yağış oluşum animasyonunu Oynat / Duraklat</dd></div>
           <div class="shortcut-row"><dt><kbd>1</kbd>–<kbd>3</kbd></dt><dd>Yamaç &amp; Föhn / Cephe / Yükselim geçişi</dd></div>
           <div class="shortcut-row"><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>3B Sıcaklık-Nem Probunu kaydır</dd></div>
           <div class="shortcut-row"><dt><kbd>R</kbd></dt><dd>Kamerayı 3/4 varsayılan açıya sıfırla</dd></div>
           <div class="shortcut-row"><dt><kbd>L</kbd></dt><dd>3B etiket isimlerini genişlet / gizle</dd></div>
-          <div class="shortcut-row"><dt>Probu Sürükle</dt><dd>3B sahnede sensörü doğrudan taşıyın</dd></div>
         </dl>
         <p class="shortcuts-note">
-          <strong>COĞ.9.3.2 Bilimsel Model Notu:</strong> Kuru adyabatik (−1,0 °C/100 m), yaş adyabatik (−0,5 °C/100 m), Föhn (+1,0 °C/100 m) ve yoğunlaşma seviyesi (LCL) kuralları, temel atmosfer süreçlerini açıkça kavratmak üzere görsel ölçeklendirilmiş idealize bir öğretim tünelidir.
+          <strong>COĞ.9.3.2 Bilimsel Model Notu:</strong> Kuru adyabatik (−1,0 °C/100 m), yaş adyabatik (−0,5 °C/100 m), Föhn (+1,0 °C/100 m) ve yoğunlaşma seviyesi (LCL) kuralları, temel atmosfer süreçlerini adım adım kavratmak üzere görsel ölçeklendirilmiş idealize bir öğretim tünelidir.
         </p>
       </aside>
 
-      <!-- Top-Left Minimal 40px Vertical Icon Rail (Popovers closed by default!) -->
+      <!-- Top-Left Minimal 40px Vertical Icon Rail -->
       <aside class="icon-rail-wrap" id="icon-rail-wrap" aria-label="Sahne Araçları">
         <div
           class="hud-surface icon-rail"
@@ -332,7 +332,7 @@
         </div>
       </aside>
 
-      <!-- Top-Right SINGLE Collapsible Floating Inspector (Tab 1: Profil & Prob | Tab 2: Görevler) -->
+      <!-- Top-Right SINGLE Collapsible Floating Inspector -->
       <aside class="inspector-panel hud-surface" id="inspector-panel" aria-label="Atmosfer Profili ve Görev Paneli">
         <div class="inspector-header">
           <div class="inspector-tabs" role="tablist" aria-label="İnceleme Sekmeleri">
@@ -372,17 +372,22 @@
           </button>
         </div>
 
-        <!-- TAB 1: Live 2D SVG Atmospheric Profile + 3-Metric Strip + Live 3D Probe Telemetry -->
+        <!-- TAB 1: Live Progressive 2D SVG + Active Phase Line + 3-Metric Strip + 3D Probe Card -->
         <div class="inspector-body" id="pane-inspector-data" role="tabpanel" aria-labelledby="tab-inspector-data">
           <div class="diag-subhead">
             <div class="card-title-group">
               <span class="diag-badge" id="diag-badge" aria-hidden="true">ADYABATİK</span>
-              <h2 id="diag-heading" class="card-title">Yamaç &amp; Föhn Kesiti</h2>
+              <h2 id="diag-heading" class="card-title">Yamaç &amp; Föhn</h2>
             </div>
-            <span class="status-pill status-warn" id="diag-status-pill">ΔT +10,1°C</span>
+            <span class="status-pill status-cool" id="diag-status-pill">Adım 1/4</span>
           </div>
 
           <div id="diagram-2d-mount" class="diag-svg-mount"></div>
+
+          <!-- Crisp 1-line active phase narration -->
+          <p class="phase-narration" id="phase-narration" aria-live="polite">
+            Adım 1/4 · Denizden gelen nemli hava kıyı yamacına ilerliyor.
+          </p>
 
           <!-- Adaptive 3-Metric Summary Strip -->
           <div class="metric-strip">
@@ -392,11 +397,11 @@
             </div>
             <div class="metric-cell">
               <span class="telemetry-label" id="stat-2-label">Föhn ΔT</span>
-              <span class="telemetry-value" id="stat-2-val">+10,1 °C</span>
+              <span class="telemetry-value" id="stat-2-val">+0,0 °C</span>
             </div>
             <div class="metric-cell">
               <span class="telemetry-label" id="stat-3-label">Kar Erimesi</span>
-              <span class="telemetry-value" id="stat-3-val">%88</span>
+              <span class="telemetry-value" id="stat-3-val">%0</span>
             </div>
           </div>
 
@@ -404,24 +409,24 @@
           <div class="probe-card" aria-label="Canlı 3B Sensör Probu Okuması">
             <div class="probe-card-head">
               <span class="probe-card-title">3B Prob</span>
-              <span class="probe-zone-badge" id="probe-zone-val">Rüzgâr Üstü Bulut</span>
+              <span class="probe-zone-badge" id="probe-zone-val">Nemli Deniz Üstü</span>
             </div>
             <div class="probe-grid">
               <div class="probe-cell">
                 <span class="probe-k">Yükseklik</span>
-                <strong class="probe-v" id="probe-alt-val">1120 m</strong>
+                <strong class="probe-v" id="probe-alt-val">180 m</strong>
               </div>
               <div class="probe-cell">
                 <span class="probe-k">Sıcaklık</span>
-                <strong class="probe-v" id="probe-temp-val">8,5 °C</strong>
+                <strong class="probe-v" id="probe-temp-val">14,2 °C</strong>
               </div>
               <div class="probe-cell">
                 <span class="probe-k">Bağıl Nem</span>
-                <strong class="probe-v" id="probe-rh-val">%100</strong>
+                <strong class="probe-v" id="probe-rh-val">%85</strong>
               </div>
               <div class="probe-cell">
                 <span class="probe-k">Yağış / Durum</span>
-                <strong class="probe-v" id="probe-precip-val">Yağmur</strong>
+                <strong class="probe-v" id="probe-precip-val">Yok</strong>
               </div>
             </div>
           </div>
@@ -439,108 +444,192 @@
         </div>
       </aside>
 
-      <!-- ONE Clean Bottom Centered Experiment Control Capsule (adapts per active regime) -->
-      <footer class="bottom-capsule-wrap" aria-label="Canlı Rüzgâr Tüneli Denetimleri">
-        <!-- Mode 1 Capsule: Orographic & Föhn -->
-        <div class="hud-surface bottom-capsule" id="capsule-orografik">
-          <div class="inline-slider-field">
-            <div class="inline-slider-head">
-              <label for="slider-mtn">Dağ Yüksekliği</label>
-              <output for="slider-mtn" id="val-mtn">2400 m</output>
+      <!-- Bottom Formation Timeline Capsule + Expandable On-Demand Değişkenler Drawer -->
+      <footer class="bottom-capsule-wrap" aria-label="Yağış Oluşum Zaman Çizelgesi ve Değişkenler">
+        <!-- Expandable Parameter Sliders Tray (closed by default; auto-opens on parameter tasks) -->
+        <div class="hud-surface params-tray" id="params-tray" hidden role="region" aria-label="Atmosfer Değişkenleri">
+          <!-- Mode 1 Parameters -->
+          <div class="params-row" id="capsule-orografik">
+            <div class="inline-slider-field">
+              <div class="inline-slider-head">
+                <label for="slider-mtn">Dağ Yüksekliği</label>
+                <output for="slider-mtn" id="val-mtn">2400 m</output>
+              </div>
+              <input type="range" id="slider-mtn" class="lab-slider" min="800" max="3200" step="50" value="2400" aria-valuetext="2400 metre dağ yüksekliği" />
             </div>
-            <input type="range" id="slider-mtn" class="lab-slider" min="800" max="3200" step="50" value="2400" aria-valuetext="2400 metre dağ yüksekliği" />
+
+            <div class="inline-slider-field">
+              <div class="inline-slider-head">
+                <label for="slider-sea-t">Deniz Sıcaklığı</label>
+                <output for="slider-sea-t" id="val-sea-t">16 °C</output>
+              </div>
+              <input type="range" id="slider-sea-t" class="lab-slider lab-slider-warm" min="4" max="28" step="1" value="16" aria-valuetext="16 derece deniz sıcaklığı" />
+            </div>
+
+            <div class="inline-slider-field">
+              <div class="inline-slider-head">
+                <label for="slider-oro-rh">Deniz Nemi</label>
+                <output for="slider-oro-rh" id="val-oro-rh">%85</output>
+              </div>
+              <input type="range" id="slider-oro-rh" class="lab-slider" min="45" max="98" step="1" value="85" aria-valuetext="%85 bağıl nem" />
+            </div>
+
+            <span class="cap-sep" aria-hidden="true"></span>
+
+            <div class="inline-slider-field inline-slider-probe">
+              <div class="inline-slider-head">
+                <label for="slider-probe-oro">3B Prob (X)</label>
+                <output for="slider-probe-oro" id="val-probe-oro">-9,0</output>
+              </div>
+              <input type="range" id="slider-probe-oro" class="lab-slider lab-slider-probe" min="-10.5" max="10.5" step="0.2" value="-9" aria-valuetext="Prob konumu -9" />
+            </div>
           </div>
 
-          <div class="inline-slider-field">
-            <div class="inline-slider-head">
-              <label for="slider-sea-t">Deniz Sıcaklığı</label>
-              <output for="slider-sea-t" id="val-sea-t">16 °C</output>
+          <!-- Mode 2 Parameters -->
+          <div class="params-row" id="capsule-cephe" hidden>
+            <div class="inline-slider-field">
+              <div class="inline-slider-head">
+                <label for="slider-cold-t">Soğuk Hava</label>
+                <output for="slider-cold-t" id="val-cold-t">4 °C</output>
+              </div>
+              <input type="range" id="slider-cold-t" class="lab-slider" min="-6" max="14" step="1" value="4" aria-valuetext="4 derece soğuk hava" />
             </div>
-            <input type="range" id="slider-sea-t" class="lab-slider lab-slider-warm" min="4" max="28" step="1" value="16" aria-valuetext="16 derece deniz sıcaklığı" />
+
+            <div class="inline-slider-field">
+              <div class="inline-slider-head">
+                <label for="slider-warm-t">Sıcak Hava</label>
+                <output for="slider-warm-t" id="val-warm-t">22 °C</output>
+              </div>
+              <input type="range" id="slider-warm-t" class="lab-slider lab-slider-warm" min="14" max="34" step="1" value="22" aria-valuetext="22 derece sıcak hava" />
+            </div>
+
+            <div class="inline-slider-field">
+              <div class="inline-slider-head">
+                <label for="slider-front-rh">Nem</label>
+                <output for="slider-front-rh" id="val-front-rh">%82</output>
+              </div>
+              <input type="range" id="slider-front-rh" class="lab-slider" min="45" max="98" step="1" value="82" aria-valuetext="%82 cephe nemi" />
+            </div>
+
+            <span class="cap-sep" aria-hidden="true"></span>
+
+            <div class="inline-slider-field inline-slider-probe">
+              <div class="inline-slider-head">
+                <label for="slider-probe-front">3B Prob (X)</label>
+                <output for="slider-probe-front" id="val-probe-front">7,2</output>
+              </div>
+              <input type="range" id="slider-probe-front" class="lab-slider lab-slider-probe" min="-10.5" max="10.5" step="0.2" value="7.2" aria-valuetext="Prob konumu 7,2" />
+            </div>
           </div>
 
-          <div class="inline-slider-field">
-            <div class="inline-slider-head">
-              <label for="slider-oro-rh">Deniz Nemi</label>
-              <output for="slider-oro-rh" id="val-oro-rh">%85</output>
+          <!-- Mode 3 Parameters -->
+          <div class="params-row" id="capsule-yukselim" hidden>
+            <div class="inline-slider-field">
+              <div class="inline-slider-head">
+                <label for="slider-ground-t">Zemin Sıcaklığı</label>
+                <output for="slider-ground-t" id="val-ground-t">34 °C</output>
+              </div>
+              <input type="range" id="slider-ground-t" class="lab-slider lab-slider-warm" min="18" max="42" step="1" value="34" aria-valuetext="34 derece zemin sıcaklığı" />
             </div>
-            <input type="range" id="slider-oro-rh" class="lab-slider" min="45" max="98" step="1" value="85" aria-valuetext="%85 bağıl nem" />
-          </div>
 
-          <span class="cap-sep" aria-hidden="true"></span>
-
-          <div class="inline-slider-field inline-slider-probe">
-            <div class="inline-slider-head">
-              <label for="slider-probe-oro">3B Prob (X)</label>
-              <output for="slider-probe-oro" id="val-probe-oro">-2,4</output>
+            <div class="inline-slider-field">
+              <div class="inline-slider-head">
+                <label for="slider-conv-rh">Bağıl Nem</label>
+                <output for="slider-conv-rh" id="val-conv-rh">%74</output>
+              </div>
+              <input type="range" id="slider-conv-rh" class="lab-slider" min="35" max="95" step="1" value="74" aria-valuetext="%74 bağıl nem" />
             </div>
-            <input type="range" id="slider-probe-oro" class="lab-slider lab-slider-probe" min="-10.5" max="10.5" step="0.2" value="-2.4" aria-valuetext="Prob konumu -2,4" />
+
+            <span class="cap-sep" aria-hidden="true"></span>
+
+            <div class="inline-slider-field inline-slider-probe">
+              <div class="inline-slider-head">
+                <label for="slider-probe-conv">3B Prob (X)</label>
+                <output for="slider-probe-conv" id="val-probe-conv">5,0</output>
+              </div>
+              <input type="range" id="slider-probe-conv" class="lab-slider lab-slider-probe" min="-10.5" max="10.5" step="0.2" value="5" aria-valuetext="Prob konumu 5" />
+            </div>
           </div>
         </div>
 
-        <!-- Mode 2 Capsule: Frontal Precipitation -->
-        <div class="hud-surface bottom-capsule" id="capsule-cephe" hidden>
-          <div class="inline-slider-field">
-            <div class="inline-slider-head">
-              <label for="slider-cold-t">Soğuk Hava</label>
-              <output for="slider-cold-t" id="val-cold-t">4 °C</output>
+        <!-- Primary Sleek Bottom Formation Timeline Capsule -->
+        <div class="hud-surface formation-dock" id="formation-dock">
+          <div class="timeline-primary-row">
+            <button
+              type="button"
+              class="play-btn"
+              id="btn-play-pause"
+              aria-pressed="false"
+              title="Yağış oluşumunu başlat / duraklat (Space)"
+            >
+              <svg class="icon-play" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="currentColor">
+                <path d="M4 2.8v10.4L13 8 4 2.8Z" />
+              </svg>
+              <svg class="icon-pause" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="currentColor" hidden>
+                <rect x="3.5" y="2.8" width="3.2" height="10.4" rx="0.8" />
+                <rect x="9.3" y="2.8" width="3.2" height="10.4" rx="0.8" />
+              </svg>
+              <span id="play-btn-label">Oynat</span>
+            </button>
+
+            <button
+              type="button"
+              class="dock-icon-btn"
+              id="btn-rewind"
+              title="Başa Sar (%0)"
+              aria-label="Oluşumu başa sar"
+            >
+              <svg aria-hidden="true" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3.2 8a4.8 4.8 0 1 0 1.3-3.3L3.2 6" />
+                <path d="M3.2 3v3h3" />
+              </svg>
+            </button>
+
+            <div class="speed-group" role="group" aria-label="Oynatma Hızı">
+              <button type="button" class="speed-btn" data-speed="0.5" aria-pressed="false">0.5×</button>
+              <button type="button" class="speed-btn" data-speed="1" aria-pressed="true">1×</button>
+              <button type="button" class="speed-btn" data-speed="2" aria-pressed="false">2×</button>
             </div>
-            <input type="range" id="slider-cold-t" class="lab-slider" min="-6" max="14" step="1" value="4" aria-valuetext="4 derece soğuk hava" />
+
+            <div class="timeline-scrubber-wrap">
+              <input
+                type="range"
+                id="formation-slider"
+                class="lab-slider lab-slider-timeline"
+                min="0"
+                max="100"
+                step="0.5"
+                value="0"
+                aria-label="Yağış Oluşum İlerlemesi"
+                aria-valuetext="%0"
+              />
+              <output for="formation-slider" id="val-formation-pct" class="timeline-pct">%0</output>
+            </div>
+
+            <button
+              type="button"
+              class="params-toggle-btn"
+              id="btn-toggle-params"
+              aria-expanded="false"
+              aria-controls="params-tray"
+              title="Dağ yüksekliği, sıcaklık, nem ve prob ayarlarını aç"
+            >
+              <svg aria-hidden="true" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" />
+                <circle cx="5.5" cy="4.5" r="1.4" fill="#ffffff" />
+                <circle cx="10.5" cy="8" r="1.4" fill="#ffffff" />
+                <circle cx="7" cy="11.5" r="1.4" fill="#ffffff" />
+              </svg>
+              <span>Değişkenler</span>
+            </button>
           </div>
 
-          <div class="inline-slider-field">
-            <div class="inline-slider-head">
-              <label for="slider-warm-t">Sıcak Hava</label>
-              <output for="slider-warm-t" id="val-warm-t">22 °C</output>
-            </div>
-            <input type="range" id="slider-warm-t" class="lab-slider lab-slider-warm" min="14" max="34" step="1" value="22" aria-valuetext="22 derece sıcak hava" />
-          </div>
-
-          <div class="inline-slider-field">
-            <div class="inline-slider-head">
-              <label for="slider-front-rh">Nem</label>
-              <output for="slider-front-rh" id="val-front-rh">%82</output>
-            </div>
-            <input type="range" id="slider-front-rh" class="lab-slider" min="45" max="98" step="1" value="82" aria-valuetext="%82 cephe nemi" />
-          </div>
-
-          <span class="cap-sep" aria-hidden="true"></span>
-
-          <div class="inline-slider-field inline-slider-probe">
-            <div class="inline-slider-head">
-              <label for="slider-probe-front">3B Prob (X)</label>
-              <output for="slider-probe-front" id="val-probe-front">0,0</output>
-            </div>
-            <input type="range" id="slider-probe-front" class="lab-slider lab-slider-probe" min="-10.5" max="10.5" step="0.2" value="0" aria-valuetext="Prob konumu 0" />
-          </div>
-        </div>
-
-        <!-- Mode 3 Capsule: Convective / Kırkikindi -->
-        <div class="hud-surface bottom-capsule capsule-conv" id="capsule-yukselim" hidden>
-          <div class="inline-slider-field">
-            <div class="inline-slider-head">
-              <label for="slider-ground-t">Zemin Sıcaklığı</label>
-              <output for="slider-ground-t" id="val-ground-t">34 °C</output>
-            </div>
-            <input type="range" id="slider-ground-t" class="lab-slider lab-slider-warm" min="18" max="42" step="1" value="34" aria-valuetext="34 derece zemin sıcaklığı" />
-          </div>
-
-          <div class="inline-slider-field">
-            <div class="inline-slider-head">
-              <label for="slider-conv-rh">Bağıl Nem</label>
-              <output for="slider-conv-rh" id="val-conv-rh">%74</output>
-            </div>
-            <input type="range" id="slider-conv-rh" class="lab-slider" min="35" max="95" step="1" value="74" aria-valuetext="%74 bağıl nem" />
-          </div>
-
-          <span class="cap-sep" aria-hidden="true"></span>
-
-          <div class="inline-slider-field inline-slider-probe">
-            <div class="inline-slider-head">
-              <label for="slider-probe-conv">3B Prob (X)</label>
-              <output for="slider-probe-conv" id="val-probe-conv">0,0</output>
-            </div>
-            <input type="range" id="slider-probe-conv" class="lab-slider lab-slider-probe" min="-10.5" max="10.5" step="0.2" value="0" aria-valuetext="Prob konumu 0" />
+          <!-- 4 Clickable Mode-Specific Formation Step Pills -->
+          <div class="formation-steps-row" id="formation-steps-row" role="group" aria-label="Oluşum Aşamaları">
+            <button type="button" class="phase-step-btn" data-step="1" aria-pressed="true">1. Nemli Akış</button>
+            <button type="button" class="phase-step-btn" data-step="2" aria-pressed="false">2. LCL &amp; Bulut</button>
+            <button type="button" class="phase-step-btn" data-step="3" aria-pressed="false">3. Yamaç Yağışı</button>
+            <button type="button" class="phase-step-btn" data-step="4" aria-pressed="false">4. Föhn &amp; Erime</button>
           </div>
         </div>
       </footer>

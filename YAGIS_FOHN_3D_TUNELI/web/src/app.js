@@ -1,12 +1,14 @@
 /**
- * app.js — Minimalist 3-Regime Application Controller for
- * Yamaç–Cephe–Yükselim Yağışı & Föhn Rüzgârı 3B Tüneli (COĞ.9.3.2).
- * Wires Three.js WebGL scene3d, live 60 FPS 2D adiabatic SVGs, interactive 3D sensor probe,
- * minimalist jewel-dot hotspots, on-demand icon rail, and 4-stage COĞ.9.3.2 tasks.
+ * app.js — Minimalist 3-Regime Application Controller with Step-by-Step Formation Playback
+ * for Yamaç–Cephe–Yükselim Yağışı & Föhn Rüzgârı 3B Tüneli (COĞ.9.3.2).
+ *   - Default p = 0.0 clear-sky opening; pressing Oynat (Space) builds the entire storm 0% -> 100%
+ *   - 4 clickable mode-specific formation steps + 0.5×/1×/2× speed + Rewind + 0..100% scrubber
+ *   - Expandable Değişkenler drawer above bottom timeline (closed by default -> >=82% open viewport!)
+ *   - Synchronized 3D probe parcel glide + progressive 2D SVG cross-sections + COĞ.9.3.2 Görevler (0/4 -> 4/4)
  */
 
 import { createMeteoTunnelScene } from './scene3d.js';
-import { createDiagrams2D } from './diagrams_2d.js';
+import { createDiagrams2D, getPhaseIndex } from './diagrams_2d.js';
 import { createProgressionController, resolveHotspotInfo } from './progression.js';
 
 const CAMERA_PRESETS = {
@@ -31,6 +33,15 @@ const CAMERA_PRESETS = {
   ],
 };
 
+const MODE_STEP_LABELS = {
+  orografik: ['1. Nemli Akış', '2. LCL & Bulut', '3. Yamaç Yağışı', '4. Föhn & Erime'],
+  cephe: ['1. Yaklaşma', '2. Cephe & Tırmanma', '3. Bulut Kuşağı', '4. Cephe Yağışı'],
+  yukselim: ['1. Zemin Isınması', '2. Kümülüs (LCL)', '3. Cb Örs Kulesi', '4. Kırkikindi'],
+};
+
+const STEP_TARGET_PROGRESS = [0.14, 0.42, 0.68, 1.0];
+const BASE_PLAY_DURATION_SEC = 10.0;
+
 const PIN_COLORS = {
   deniz_nem: '#0284c7',
   yamac_lcl: '#2563eb',
@@ -53,11 +64,33 @@ function fmtTr(val, digits = 1) {
   return Number(val).toFixed(digits).replace('.', ',');
 }
 
+function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
 function syncRangeVisual(el) {
   if (!el) return;
   el.style.setProperty('--control-value', String(el.value));
   el.style.setProperty('--attr-min', String(el.min !== '' ? el.min : 0));
   el.style.setProperty('--attr-max', String(el.max !== '' ? el.max : 100));
+}
+
+function computeAutoProbeX(mode, p) {
+  const t = clamp(p, 0, 1);
+  if (mode === 'orografik') {
+    // Sea (-9.0) -> windward LCL (-3.2) -> cloud/rain (-1.4) -> crest (+0.4) -> leeward Föhn valley (+7.8)
+    if (t <= 0.25) return -9.0 + (t / 0.25) * 5.8;
+    if (t <= 0.5) return -3.2 + ((t - 0.25) / 0.25) * 1.8;
+    if (t <= 0.75) return -1.4 + ((t - 0.5) / 0.25) * 2.0;
+    return 0.6 + ((t - 0.75) / 0.25) * 7.2;
+  }
+  if (mode === 'cephe') {
+    // Warm sector (+7.2) -> Front (+0.4) -> Frontal cloud/rain zone (-2.6)
+    if (t <= 0.5) return 7.2 - (t / 0.5) * 6.8;
+    return 0.4 - ((t - 0.5) / 0.5) * 3.0;
+  }
+  // Convective: Heated steppe (+5.0) -> Storm center (0.0)
+  return 5.0 * (1 - clamp(t / 0.68, 0, 1));
 }
 
 function setupRovingToolbar(toolbarEl) {
@@ -97,21 +130,15 @@ function setupRovingToolbar(toolbarEl) {
 async function loadSimulationAssets(onProgress) {
   onProgress?.(20, 'Simülasyon metaverisi (sim_meta.json) okunuyor…');
   const metaResp = await fetch('./data/sim_meta.json', { cache: 'no-cache' });
-  if (!metaResp.ok) {
-    throw new Error(`sim_meta.json yüklenemedi (HTTP ${metaResp.status}).`);
-  }
+  if (!metaResp.ok) throw new Error(`sim_meta.json yüklenemedi (HTTP ${metaResp.status}).`);
   const meta = await metaResp.json();
 
   const binFile = meta.binaryFile || 'sim_data.vdem';
   onProgress?.(48, `3B arazi ve rüzgâr tüneli paketi (${binFile}) yükleniyor…`);
   const binResp = await fetch(`./data/${binFile}`, { cache: 'no-cache' });
-  if (!binResp.ok || binResp.status === 204) {
-    throw new Error(`${binFile} okunamadı (HTTP ${binResp.status}).`);
-  }
+  if (!binResp.ok || binResp.status === 204) throw new Error(`${binFile} okunamadı (HTTP ${binResp.status}).`);
   const buffer = await binResp.arrayBuffer();
-  if (!buffer || buffer.byteLength === 0) {
-    throw new Error(`${binFile} boş döndü (0 bayt).`);
-  }
+  if (!buffer || buffer.byteLength === 0) throw new Error(`${binFile} boş döndü (0 bayt).`);
 
   onProgress?.(80, '3B WebGL bulut, yağış ve Föhn rüzgârı motoru başlatılıyor…');
   return { meta, buffer };
@@ -151,7 +178,7 @@ async function initApp() {
     shortcutsPopover: document.getElementById('shortcuts-popover'),
     btnCloseShortcuts: document.getElementById('btn-close-shortcuts'),
 
-    // Left minimal icon rail
+    // Left icon rail
     iconRailWrap: document.getElementById('icon-rail-wrap'),
     iconRailToolbar: document.querySelector('#icon-rail-wrap [role="toolbar"]'),
     btnRailCamera: document.getElementById('btn-rail-camera'),
@@ -175,6 +202,7 @@ async function initApp() {
     diagHeading: document.getElementById('diag-heading'),
     diagStatusPill: document.getElementById('diag-status-pill'),
     diagram2dMount: document.getElementById('diagram-2d-mount'),
+    phaseNarration: document.getElementById('phase-narration'),
     stat1Label: document.getElementById('stat-1-label'),
     stat1Val: document.getElementById('stat-1-val'),
     stat2Label: document.getElementById('stat-2-label'),
@@ -188,7 +216,19 @@ async function initApp() {
     probePrecipVal: document.getElementById('probe-precip-val'),
     progressionMount: document.getElementById('progression-mount'),
 
-    // Bottom single experiment capsules
+    // Formation Timeline Dock + Expandable Değişkenler Tray
+    paramsTray: document.getElementById('params-tray'),
+    btnToggleParams: document.getElementById('btn-toggle-params'),
+    btnPlayPause: document.getElementById('btn-play-pause'),
+    playBtnLabel: document.getElementById('play-btn-label'),
+    iconPlay: document.querySelector('#btn-play-pause .icon-play'),
+    iconPause: document.querySelector('#btn-play-pause .icon-pause'),
+    btnRewind: document.getElementById('btn-rewind'),
+    speedBtns: Array.from(document.querySelectorAll('.speed-btn[data-speed]')),
+    formationSlider: document.getElementById('formation-slider'),
+    valFormationPct: document.getElementById('val-formation-pct'),
+    phaseStepBtns: Array.from(document.querySelectorAll('.phase-step-btn[data-step]')),
+
     capsuleOrografik: document.getElementById('capsule-orografik'),
     capsuleCephe: document.getElementById('capsule-cephe'),
     capsuleYukselim: document.getElementById('capsule-yukselim'),
@@ -254,7 +294,16 @@ async function initApp() {
   let showLabelText = false;
   let inspectorOpen = true;
   let inspectorTab = 'data';
-  let probeX = -2.4;
+  let paramsOpen = false;
+  let probeX = -9.0;
+
+  // Step-by-step formation timeline state
+  let formationProgress = 0.0; // 0.0 (clear sky) -> 1.0 (full storm / Föhn melt)
+  let isPlaying = false;
+  let playSpeed = 1.0;
+  let userMovedProbe = false;
+  let playRafId = null;
+  let lastPlayTs = 0;
 
   let oroParams = { mountainHeightM: 2400, seaTempC: 16, humidityPct: 85 };
   let frontParams = { coldTempC: 4, warmTempC: 22, humidityPct: 82 };
@@ -277,7 +326,7 @@ async function initApp() {
   let lastProjectedHotspots = [];
   let sceneApi = null;
 
-  // 1. Live 2D Atmospheric SVGs & Probe Telemetry Binder
+  // 1. Live Progressive 2D Atmospheric SVGs & Probe Telemetry Binder
   const diagrams = createDiagrams2D({
     mountEl: dom.diagram2dMount,
     headerEls: {
@@ -300,6 +349,7 @@ async function initApp() {
       rh: dom.probeRhVal,
       precip: dom.probePrecipVal,
     },
+    narrationEl: dom.phaseNarration,
     meta,
   });
 
@@ -337,6 +387,13 @@ async function initApp() {
     requestAnimationFrame(() => renderProjectedHotspots(lastProjectedHotspots));
   }
 
+  function setParamsOpen(open) {
+    paramsOpen = Boolean(open);
+    if (dom.paramsTray) dom.paramsTray.hidden = !paramsOpen;
+    dom.btnToggleParams?.setAttribute('aria-expanded', String(paramsOpen));
+    requestAnimationFrame(() => renderProjectedHotspots(lastProjectedHotspots));
+  }
+
   function setInspectorTab(tab) {
     const next = tab === 'tasks' ? 'tasks' : 'data';
     inspectorTab = next;
@@ -348,6 +405,7 @@ async function initApp() {
     if (dom.paneInspectorTasks) dom.paneInspectorTasks.hidden = !isTasks;
 
     if (isTasks && !inspectorOpen) setInspectorOpen(true);
+    if (isTasks) pause();
     progression.setStudyMode(isTasks ? 'task' : 'explore');
   }
 
@@ -373,9 +431,7 @@ async function initApp() {
   function renderCameraButtons() {
     if (!dom.cameraButtonsMount) return;
     const list = CAMERA_PRESETS[activeMode] || CAMERA_PRESETS.orografik;
-    if (!list.some((c) => c.id === activeCameraPreset)) {
-      activeCameraPreset = list[0].id;
-    }
+    if (!list.some((c) => c.id === activeCameraPreset)) activeCameraPreset = list[0].id;
     dom.cameraButtonsMount.innerHTML = list
       .map(
         (c) => `
@@ -399,8 +455,46 @@ async function initApp() {
     sceneApi?.setCameraPreset?.(target, opts);
   }
 
+  function syncStepLabelsForMode(mode) {
+    const labels = MODE_STEP_LABELS[mode] || MODE_STEP_LABELS.orografik;
+    dom.phaseStepBtns.forEach((btn, idx) => {
+      if (labels[idx]) btn.textContent = labels[idx];
+    });
+  }
+
+  function syncPlayButtonUI() {
+    if (!dom.btnPlayPause || !dom.playBtnLabel) return;
+    dom.btnPlayPause.setAttribute('aria-pressed', String(isPlaying));
+    if (dom.iconPlay) dom.iconPlay.hidden = isPlaying;
+    if (dom.iconPause) dom.iconPause.hidden = !isPlaying;
+    if (isPlaying) {
+      dom.playBtnLabel.textContent = 'Duraklat';
+    } else if (formationProgress >= 0.995) {
+      dom.playBtnLabel.textContent = 'Tekrar Oynat';
+    } else {
+      dom.playBtnLabel.textContent = 'Oynat';
+    }
+  }
+
+  function syncTimelineUI() {
+    const pct = Math.round(formationProgress * 100);
+    if (dom.formationSlider) {
+      dom.formationSlider.value = String((formationProgress * 100).toFixed(1));
+      dom.formationSlider.setAttribute('aria-valuetext', `%${pct}`);
+      syncRangeVisual(dom.formationSlider);
+    }
+    if (dom.valFormationPct) dom.valFormationPct.textContent = `%${pct}`;
+
+    const activeIdx = getPhaseIndex(formationProgress);
+    dom.phaseStepBtns.forEach((btn, idx) => {
+      btn.setAttribute('aria-pressed', String(idx === activeIdx));
+      btn.classList.toggle('is-passed', idx < activeIdx);
+    });
+    syncPlayButtonUI();
+  }
+
   function syncProbeSliders(x) {
-    const val = Math.max(-10.5, Math.min(10.5, Number(x) || 0));
+    const val = clamp(Number(x) || 0, -10.5, 10.5);
     probeX = val;
     const formatted = fmtTr(val, 1);
     const pairs = [
@@ -428,7 +522,8 @@ async function initApp() {
     const sy = Number(data.screenY);
     const rect = dom.viewportStage.getBoundingClientRect();
     const padRight = inspectorOpen ? 290 : 20;
-    if (!Number.isFinite(sx) || !Number.isFinite(sy) || sx < 52 || sx > rect.width - padRight || sy < 52 || sy > rect.height - 76) {
+    const padBottom = paramsOpen ? 142 : 92;
+    if (!Number.isFinite(sx) || !Number.isFinite(sy) || sx < 52 || sx > rect.width - padRight || sy < 52 || sy > rect.height - padBottom) {
       dom.probeFloatingPill.hidden = true;
       return;
     }
@@ -443,6 +538,7 @@ async function initApp() {
   function handleProbeUpdate(data, { fromDrag = false } = {}) {
     if (!data) return;
     if (fromDrag && Number.isFinite(data.probeX ?? data.x)) {
+      userMovedProbe = true;
       syncProbeSliders(data.probeX ?? data.x);
     }
     diagrams.updateProbe(data);
@@ -450,18 +546,83 @@ async function initApp() {
     progression.updateProbe(data);
   }
 
-  function applyProbeX(x) {
+  function applyProbeX(x, { manual = false } = {}) {
+    if (manual) userMovedProbe = true;
     syncProbeSliders(x);
     sceneApi?.setProbeX?.(probeX);
     const data = sceneApi?.getProbeData?.() || sceneApi?.getProbeReading?.();
     if (data) handleProbeUpdate(data);
   }
 
+  function setProgress(nextP, { glideProbe = false } = {}) {
+    formationProgress = clamp(Number(nextP) || 0, 0, 1);
+    sceneApi?.setProgress?.(formationProgress);
+    diagrams.setProgress(formationProgress);
+    if (glideProbe && !userMovedProbe) {
+      applyProbeX(computeAutoProbeX(activeMode, formationProgress), { manual: false });
+    } else {
+      const pData = sceneApi?.getProbeData?.() || sceneApi?.getProbeReading?.();
+      if (pData) handleProbeUpdate(pData);
+    }
+    syncTimelineUI();
+    return formationProgress;
+  }
+
+  function stopPlaybackLoop() {
+    if (playRafId !== null) {
+      cancelAnimationFrame(playRafId);
+      playRafId = null;
+    }
+  }
+
+  function pause() {
+    isPlaying = false;
+    stopPlaybackLoop();
+    syncPlayButtonUI();
+  }
+
+  function play() {
+    if (formationProgress >= 0.995) {
+      userMovedProbe = false;
+      setProgress(0.0, { glideProbe: true });
+    }
+    if (isPlaying) return;
+    isPlaying = true;
+    lastPlayTs = performance.now();
+    syncPlayButtonUI();
+    announce('Yağış oluşum animasyonu başlatıldı.');
+
+    const tick = (now) => {
+      if (!isPlaying) return;
+      const dt = Math.min(0.08, Math.max(0, (now - lastPlayTs) / 1000));
+      lastPlayTs = now;
+      const next = formationProgress + (dt * playSpeed) / BASE_PLAY_DURATION_SEC;
+      if (next >= 1.0) {
+        setProgress(1.0, { glideProbe: true });
+        isPlaying = false;
+        playRafId = null;
+        syncPlayButtonUI();
+        announce('Yağış oluşum animasyonu %100 tamamlandı.');
+        return;
+      }
+      setProgress(next, { glideProbe: true });
+      playRafId = requestAnimationFrame(tick);
+    };
+    playRafId = requestAnimationFrame(tick);
+  }
+
+  function resetTimeline() {
+    pause();
+    userMovedProbe = false;
+    setProgress(0.0, { glideProbe: true });
+    announce('Oluşum zaman çizelgesi başa sarıldı.');
+  }
+
   function applyOrographicParams(partial) {
     oroParams = { ...oroParams, ...partial };
-    oroParams.mountainHeightM = Math.max(800, Math.min(3200, Math.round(Number(oroParams.mountainHeightM))));
-    oroParams.seaTempC = Math.max(4, Math.min(28, Math.round(Number(oroParams.seaTempC))));
-    oroParams.humidityPct = Math.max(45, Math.min(98, Math.round(Number(oroParams.humidityPct))));
+    oroParams.mountainHeightM = clamp(Math.round(Number(oroParams.mountainHeightM)), 800, 3200);
+    oroParams.seaTempC = clamp(Math.round(Number(oroParams.seaTempC)), 4, 28);
+    oroParams.humidityPct = clamp(Math.round(Number(oroParams.humidityPct)), 45, 98);
 
     if (dom.sliderMtn) {
       dom.sliderMtn.value = String(oroParams.mountainHeightM);
@@ -493,9 +654,9 @@ async function initApp() {
 
   function applyFrontalParams(partial) {
     frontParams = { ...frontParams, ...partial };
-    frontParams.coldTempC = Math.max(-6, Math.min(14, Math.round(Number(frontParams.coldTempC))));
-    frontParams.warmTempC = Math.max(14, Math.min(34, Math.round(Number(frontParams.warmTempC))));
-    frontParams.humidityPct = Math.max(45, Math.min(98, Math.round(Number(frontParams.humidityPct))));
+    frontParams.coldTempC = clamp(Math.round(Number(frontParams.coldTempC)), -6, 14);
+    frontParams.warmTempC = clamp(Math.round(Number(frontParams.warmTempC)), 14, 34);
+    frontParams.humidityPct = clamp(Math.round(Number(frontParams.humidityPct)), 45, 98);
 
     if (dom.sliderColdT) {
       dom.sliderColdT.value = String(frontParams.coldTempC);
@@ -524,8 +685,8 @@ async function initApp() {
 
   function applyConvectiveParams(partial) {
     convParams = { ...convParams, ...partial };
-    convParams.groundTempC = Math.max(18, Math.min(42, Math.round(Number(convParams.groundTempC))));
-    convParams.humidityPct = Math.max(35, Math.min(95, Math.round(Number(convParams.humidityPct))));
+    convParams.groundTempC = clamp(Math.round(Number(convParams.groundTempC)), 18, 42);
+    convParams.humidityPct = clamp(Math.round(Number(convParams.humidityPct)), 35, 95);
 
     if (dom.sliderGroundT) {
       dom.sliderGroundT.value = String(convParams.groundTempC);
@@ -549,10 +710,12 @@ async function initApp() {
     if (pData) handleProbeUpdate(pData);
   }
 
-  function setSceneMode(nextMode, { focusPreset = null, durationMs = 700 } = {}) {
+  function setSceneMode(nextMode, { focusPreset = null, durationMs = 700, progress: initProgress = 0.0 } = {}) {
     const mode = nextMode === 'cephe' || nextMode === 'yukselim' ? nextMode : 'orografik';
     const modeChanged = mode !== activeMode;
     activeMode = mode;
+
+    if (modeChanged) pause();
 
     dom.appShell?.setAttribute('data-scene-mode', mode);
     dom.modeTabs.forEach((btn) => {
@@ -563,16 +726,18 @@ async function initApp() {
     if (dom.capsuleCephe) dom.capsuleCephe.hidden = mode !== 'cephe';
     if (dom.capsuleYukselim) dom.capsuleYukselim.hidden = mode !== 'yukselim';
 
-    // Show only mode-appropriate layers in Katmanlar popover
     dom.layerBtns.forEach((btn) => {
       const only = btn.dataset.onlyMode;
       if (only) btn.hidden = only !== mode;
     });
 
+    syncStepLabelsForMode(mode);
+
     if (modeChanged) {
       closeHotspotPopover();
       closeRailPopovers();
       activeCameraPreset = focusPreset || 'isometric';
+      userMovedProbe = false;
     }
     renderCameraButtons();
 
@@ -591,8 +756,9 @@ async function initApp() {
       if (m) diagrams.updateConvective(m);
     }
 
-    const pData = sceneApi?.getProbeData?.() || sceneApi?.getProbeReading?.();
-    if (pData) handleProbeUpdate(pData);
+    if (modeChanged || Number.isFinite(initProgress)) {
+      setProgress(Number.isFinite(initProgress) ? initProgress : 0.0, { glideProbe: true });
+    }
     renderProjectedHotspots(lastProjectedHotspots);
   }
 
@@ -603,7 +769,7 @@ async function initApp() {
     tabBadgeEl: dom.tabProgressBadge,
     bannerEl: dom.taskTargetBanner,
     bannerTextEl: dom.taskTargetText,
-    onSetSceneMode: (mode) => setSceneMode(mode),
+    onSetSceneMode: (mode) => setSceneMode(mode, { progress: 1.0 }),
     onFocusPreset: (presetId) => setCameraPreset(presetId, { durationMs: 650 }),
     onTargetModeChange: (active) => {
       isTargetMode = Boolean(active);
@@ -616,35 +782,41 @@ async function initApp() {
       renderProjectedHotspots(lastProjectedHotspots);
     },
     onSetupStage1: () => {
-      setSceneMode('orografik', { focusPreset: 'windward_rain' });
+      pause();
+      setSceneMode('orografik', { focusPreset: 'windward_rain', progress: 0.72 });
       applyOrographicParams({ mountainHeightM: 2400, seaTempC: 16, humidityPct: 85 });
-      applyProbeX(-8.2);
+      applyProbeX(-8.2, { manual: true });
+      setParamsOpen(false);
     },
     onSetupStage2: () => {
-      setSceneMode('orografik', { focusPreset: 'fohn_leeward' });
+      pause();
+      setSceneMode('orografik', { focusPreset: 'fohn_leeward', progress: 1.0 });
       applyOrographicParams({ mountainHeightM: 1200, seaTempC: 16, humidityPct: 60 });
-      applyProbeX(7.5);
+      applyProbeX(7.5, { manual: true });
+      setParamsOpen(true);
     },
     onApplyFohnSample: () => {
-      setSceneMode('orografik', { focusPreset: 'fohn_leeward' });
+      setSceneMode('orografik', { focusPreset: 'fohn_leeward', progress: 1.0 });
       applyOrographicParams({ mountainHeightM: 2600, seaTempC: 16, humidityPct: 86 });
-      applyProbeX(7.5);
+      applyProbeX(7.5, { manual: true });
       announce('Örnek güçlü Föhn ayarı (2600 m, %86 nem) uygulandı.');
     },
     onSetupStage4: () => {
-      setSceneMode('yukselim', { focusPreset: 'cb_anvil' });
+      pause();
+      setSceneMode('yukselim', { focusPreset: 'cb_anvil', progress: 1.0 });
       applyConvectiveParams({ groundTempC: 24, humidityPct: 52 });
-      applyProbeX(0.0);
+      applyProbeX(0.0, { manual: true });
+      setParamsOpen(true);
     },
     onApplyConvectiveSample: () => {
-      setSceneMode('yukselim', { focusPreset: 'cb_anvil' });
+      setSceneMode('yukselim', { focusPreset: 'cb_anvil', progress: 1.0 });
       applyConvectiveParams({ groundTempC: 35, humidityPct: 78 });
-      applyProbeX(0.0);
+      applyProbeX(0.0, { manual: true });
       announce('Örnek Kırkikindi ayarı (35 °C zemin, %78 nem) uygulandı.');
     },
     onMoveProbeToLcl: () => {
-      setSceneMode('orografik');
-      applyProbeX(-2.2);
+      setSceneMode('orografik', { progress: 0.72 });
+      applyProbeX(-2.2, { manual: true });
     },
     onAnnounce: announce,
     onSwitchStudyMode: (nextMode) => setInspectorTab(nextMode === 'task' ? 'tasks' : 'data'),
@@ -698,7 +870,7 @@ async function initApp() {
     const padLeft = 58;
     const padRight = inspectorOpen ? 292 : 24;
     const padTop = 56;
-    const padBottom = 78;
+    const padBottom = paramsOpen ? 142 : 94;
 
     const seenIds = new Set();
     const visiblePins = [];
@@ -807,8 +979,9 @@ async function initApp() {
     return;
   }
 
-  // Sync initial UI state
+  // Sync initial UI state (clean clear-sky p = 0.0 ready to play!)
   [
+    dom.formationSlider,
     dom.sliderMtn,
     dom.sliderSeaT,
     dom.sliderOroRh,
@@ -829,8 +1002,8 @@ async function initApp() {
   applyFrontalParams(frontParams);
   applyConvectiveParams(convParams);
   setLabelsExpanded(false);
-  setSceneMode('orografik', { focusPreset: 'isometric', durationMs: 0 });
-  applyProbeX(-2.4);
+  setParamsOpen(false);
+  setSceneMode('orografik', { focusPreset: 'isometric', durationMs: 0, progress: 0.0 });
 
   setLoadingProgress(100, 'Hazır');
   requestAnimationFrame(() => {
@@ -844,14 +1017,47 @@ async function initApp() {
   // Event Wiring
   // ========================================================================
 
-  // 3-Regime Top Switcher
+  // 3-Regime Top Switcher (resets to p = 0.0 so Play builds each storm cleanly)
   dom.modeTabs.forEach((btn) => {
     btn.addEventListener('click', () => {
       const next = btn.dataset.mode;
-      setSceneMode(next);
-      announce(`${btn.textContent.trim()} rejimine geçildi.`);
+      setSceneMode(next, { progress: 0.0 });
+      announce(`${btn.textContent.trim()} rejimine geçildi. Başlatmak için Oynat düğmesine basın.`);
     });
   });
+
+  // Formation Timeline Controls
+  dom.btnPlayPause?.addEventListener('click', () => {
+    if (isPlaying) pause();
+    else play();
+  });
+
+  dom.btnRewind?.addEventListener('click', resetTimeline);
+
+  dom.speedBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      playSpeed = Number(btn.dataset.speed) || 1.0;
+      dom.speedBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+    });
+  });
+
+  dom.formationSlider?.addEventListener('input', (e) => {
+    pause();
+    const p = clamp(Number(e.target.value) / 100, 0, 1);
+    setProgress(p, { glideProbe: true });
+  });
+
+  dom.phaseStepBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      pause();
+      const stepIdx = clamp(Number(btn.dataset.step) - 1, 0, 3);
+      userMovedProbe = false;
+      setProgress(STEP_TARGET_PROGRESS[stepIdx], { glideProbe: true });
+      announce(`${btn.textContent} aşamasına geçildi.`);
+    });
+  });
+
+  dom.btnToggleParams?.addEventListener('click', () => setParamsOpen(!paramsOpen));
 
   // Top-right Görevler & Veri + Single Inspector Tabs
   dom.btnTopTasks?.addEventListener('click', () => {
@@ -862,7 +1068,7 @@ async function initApp() {
   dom.tabInspectorData?.addEventListener('click', () => setInspectorTab('data'));
   dom.tabInspectorTasks?.addEventListener('click', () => setInspectorTab('tasks'));
 
-  // Left Icon Rail Popovers & Actions
+  // Left Icon Rail
   dom.btnRailCamera?.addEventListener('click', () => toggleRailPopover('camera'));
   dom.btnRailLayers?.addEventListener('click', () => toggleRailPopover('layers'));
   dom.btnResetCamera?.addEventListener('click', () => {
@@ -901,22 +1107,20 @@ async function initApp() {
     });
   });
 
-  // Mode 1 Bottom Capsule Sliders
+  // Parameter Sliders inside Expandable Değişkenler Tray
   dom.sliderMtn?.addEventListener('input', (e) => applyOrographicParams({ mountainHeightM: Number(e.target.value) }));
   dom.sliderSeaT?.addEventListener('input', (e) => applyOrographicParams({ seaTempC: Number(e.target.value) }));
   dom.sliderOroRh?.addEventListener('input', (e) => applyOrographicParams({ humidityPct: Number(e.target.value) }));
-  dom.sliderProbeOro?.addEventListener('input', (e) => applyProbeX(Number(e.target.value)));
+  dom.sliderProbeOro?.addEventListener('input', (e) => applyProbeX(Number(e.target.value), { manual: true }));
 
-  // Mode 2 Bottom Capsule Sliders
   dom.sliderColdT?.addEventListener('input', (e) => applyFrontalParams({ coldTempC: Number(e.target.value) }));
   dom.sliderWarmT?.addEventListener('input', (e) => applyFrontalParams({ warmTempC: Number(e.target.value) }));
   dom.sliderFrontRh?.addEventListener('input', (e) => applyFrontalParams({ humidityPct: Number(e.target.value) }));
-  dom.sliderProbeFront?.addEventListener('input', (e) => applyProbeX(Number(e.target.value)));
+  dom.sliderProbeFront?.addEventListener('input', (e) => applyProbeX(Number(e.target.value), { manual: true }));
 
-  // Mode 3 Bottom Capsule Sliders
   dom.sliderGroundT?.addEventListener('input', (e) => applyConvectiveParams({ groundTempC: Number(e.target.value) }));
   dom.sliderConvRh?.addEventListener('input', (e) => applyConvectiveParams({ humidityPct: Number(e.target.value) }));
-  dom.sliderProbeConv?.addEventListener('input', (e) => applyProbeX(Number(e.target.value)));
+  dom.sliderProbeConv?.addEventListener('input', (e) => applyProbeX(Number(e.target.value), { manual: true }));
 
   // Hotspot Popover, Task Banner & Shortcuts
   dom.btnCloseHotspot?.addEventListener('click', closeHotspotPopover);
@@ -942,9 +1146,7 @@ async function initApp() {
   dom.btnCloseShortcuts?.addEventListener('click', () => setShortcutsOpen(false));
 
   document.addEventListener('pointerdown', (event) => {
-    if (dom.iconRailWrap && !dom.iconRailWrap.contains(event.target)) {
-      closeRailPopovers();
-    }
+    if (dom.iconRailWrap && !dom.iconRailWrap.contains(event.target)) closeRailPopovers();
   });
 
   // 3D Canvas Click Picking (ignoring drags > 6px)
@@ -972,32 +1174,34 @@ async function initApp() {
       return;
     }
 
-    if (pick?.hit && pick.featureId) {
-      openHotspotPopover(pick.featureId);
-    }
+    if (pick?.hit && pick.featureId) openHotspotPopover(pick.featureId);
   });
 
-  // Keyboard Shortcuts (1-3, Left/Right probe nudge, R, L, ?, Esc)
+  // Keyboard Shortcuts (Space Play/Pause, 1-3 Modes, Left/Right Probe, R, L, ?, Esc)
   window.addEventListener('keydown', (event) => {
     const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
-    if (event.key === 'Escape') {
+    if (event.code === 'Space') {
+      event.preventDefault();
+      if (isPlaying) pause();
+      else play();
+    } else if (event.key === 'Escape') {
       closeHotspotPopover();
       closeRailPopovers();
       setShortcutsOpen(false);
     } else if (event.key === '1') {
-      setSceneMode('orografik');
+      setSceneMode('orografik', { progress: 0.0 });
     } else if (event.key === '2') {
-      setSceneMode('cephe');
+      setSceneMode('cephe', { progress: 0.0 });
     } else if (event.key === '3') {
-      setSceneMode('yukselim');
+      setSceneMode('yukselim', { progress: 0.0 });
     } else if (event.key === 'ArrowLeft') {
       event.preventDefault();
-      applyProbeX(probeX - 0.8);
+      applyProbeX(probeX - 0.8, { manual: true });
     } else if (event.key === 'ArrowRight') {
       event.preventDefault();
-      applyProbeX(probeX + 0.8);
+      applyProbeX(probeX + 0.8, { manual: true });
     } else if (event.key === 'r' || event.key === 'R') {
       sceneApi?.resetCamera?.({ durationMs: 600 });
     } else if (event.key === 'l' || event.key === 'L') {
@@ -1012,13 +1216,19 @@ async function initApp() {
     renderProjectedHotspots(lastProjectedHotspots);
   });
 
-  // Expose diagnostic & E2E handle
+  // Expose full diagnostic & E2E handle
   const appHandle = {
     meta,
     sceneApi,
     diagrams,
     progression,
     setSceneMode,
+    setProgress,
+    getProgress: () => formationProgress,
+    play,
+    pause,
+    resetTimeline,
+    setParamsOpen,
     applyOrographicParams,
     applyFrontalParams,
     applyConvectiveParams,
@@ -1032,6 +1242,11 @@ async function initApp() {
     getState: () => ({
       activeMode,
       activeCameraPreset,
+      progress: formationProgress,
+      phaseIndex: getPhaseIndex(formationProgress),
+      isPlaying,
+      playSpeed,
+      paramsOpen,
       probeX,
       showLabelText,
       inspectorOpen,
